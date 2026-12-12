@@ -498,7 +498,7 @@ def normalize_coff_file(obj_path: Path, aliases: dict[str, str], unit: str) -> t
 
 def main():
     manifest_path = PORT_DIR / "src" / "manifest.json"
-    obj_dir = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("/mnt/c/Windows/Temp/riva_port_build/obj")
+    obj_dir = Path(sys.argv[1]) if len(sys.argv) > 1 else PORT_DIR / "arbeit" / "build" / "obj"
 
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     units = manifest["units"]
@@ -610,12 +610,12 @@ def main():
     out_text = "\n".join(dtor_lines) + "\n"
     out_inc = PORT_DIR / "build" / "generated" / "dtor_wrappers.inc"
     out_inc.parent.mkdir(parents=True, exist_ok=True)
-    out_inc.write_text(out_text, encoding="utf-8")
+    out_inc.write_text(out_text, encoding="utf-8", newline="\n")
 
     win_inc = obj_dir.parent / "build" / "generated" / "dtor_wrappers.inc"
     if obj_dir.parent.exists():
         win_inc.parent.mkdir(parents=True, exist_ok=True)
-        win_inc.write_text(out_text, encoding="utf-8")
+        win_inc.write_text(out_text, encoding="utf-8", newline="\n")
 
     print(
         f"Normalized {total_changed} symbols across {len(units)} objects; "

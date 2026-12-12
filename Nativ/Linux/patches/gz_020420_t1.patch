@@ -1,0 +1,20 @@
+--- gz_020420_t1_P1.CPP
++++ gz_020420_t1_P1.CPP
+@@ -614,14 +614,14 @@
+             f_0dd7f0(d_1c0004, 0, 0x170c);
+         }
+         break;
+-    case 2: ((void (*)())f_021490)(); break;
++    case 2: f_021490(p1); break;
+     case 3: f_0216b0(); break;
+     case 4: f_021870(); break;
+     case 5: f_021a70(); break;
+     case 6: f_021c30(); break;
+     case 7: f_021e10(); break;
+-    case 8: ((void (*)())f_022030)(); break;
+-    case 9: ((void (*)())f_0222d0)(); break;
++    case 8: f_022030(p1); break;
++    case 9: f_0222d0(p1); break;
+     case 0x1f41: f_0224b0(); break;
+     case 0x6f:
+         if ((unsigned char)((signed char)d_1bc800.v == 0)) {

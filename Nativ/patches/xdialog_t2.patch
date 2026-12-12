@@ -1,0 +1,87 @@
+--- xdialog_t2_P1.CPP
++++ xdialog_t2_P1.CPP
+@@ -530,6 +530,11 @@
+ #define I4(a) (*(int *)(a))
+ #define I2(a) (*(short *)(a))
+ #define SC(a) (*(signed char *)(a))
++/* Gesprächszeiger, der nicht im normalen Benutzerbereich liegt, darf nicht gelesen werden. */
++static int dialog_ptr_ok(unsigned p)
++{
++    return p >= 0x10000u && p < 0x80000000u;
++}
+ #define UC(a) (*(unsigned char *)(a))
+ #define U2(a) (*(unsigned short *)(a))
+ #define A(x) ((int)&(x))
+@@ -576,6 +581,8 @@
+         Guard() { if (f_0d3860() == 1) { f_0d2710(); fl = 1; } else fl = 0; }
+         ~Guard() { if (fl == 1) f_0d26e0(); }
+     };
++    if (!dialog_ptr_ok((unsigned)p1) || !dialog_ptr_ok((unsigned)p2)) return;
++    if (!dialog_ptr_ok((unsigned)I4(p1))) return;
+     volatile int base = p2; // haelt base ueber die Schleife auf dem Stapel
+     Guard mg;
+     int flag;
+@@ -586,6 +593,7 @@
+     f_05e2a0(D38, A(v5), A(v1), A(v0), A(v2));
+     f_05e360(D38, A(v3), A(v4));
+     while (I4(p1 + 0x95) != 0) {
++        if (!dialog_ptr_ok((unsigned)I4(p1 + 0x95))) break;
+         ((RivaRasterImage*)(I4(p1)))->f_0fade0((void *)( d_1a34e0), 10, 0x32);
+         f_05e2d0(D38, 10, 0xc9, 0x32, 0);
+         l30 = 0;
+@@ -632,6 +640,8 @@
+         Guard() { if (f_0d3860() == 1) { f_0d2710(); fl = 1; } else fl = 0; }
+         ~Guard() { if (fl == 1) f_0d26e0(); }
+     };
++    if (!dialog_ptr_ok((unsigned)p1) || !dialog_ptr_ok((unsigned)p2)) return;
++    if (!dialog_ptr_ok((unsigned)I4(p1))) return;
+     while (I2(p2) != 3) {
+         if ((*(FP1 *)(p1 + 0x25))((int)I2(p2 + 2)) == 1) {
+             { Guard mg; ((RivaRasterImage*)(I4(p1)))->f_0fade0((void *)( d_1a34e0), 10, 0x32); }
+@@ -760,17 +770,31 @@
+     q = I4(p1 + 0x3d);
+     while (I2(q) != 0 && want != I2(q)) q += 6;
+     while (I2(q) != 0 && I4(q + 2) == -1) q += 6;
+-    base = I4(p1 + 0x41) + I4(q + 2);
+-    sel = I2(q) - 1;
+-    addr = SC(I4(p1 + 0xab) + sel) * 4;
+-    addr += base;
+-    if (I4(addr) == -1) {
++    base = I4(p1 + 0x41);
++    sel = (I2(q) == 0) ? -1 : (I2(q) - 1);
++    {
++        /* Phase darf nur auf einen Eintrag der Skripttabelle zeigen.
++           Danach kommt die Standardantwort, kein Lesen hinter der Tabelle. */
++        int phase = -1;
++        int slot = -1;
++        int table_end = I4(p1 + 0x45);
++        if (sel >= 0 && sel < (int)UC(p1 + 0x1a) && I4(q + 2) >= 0 && dialog_ptr_ok((unsigned)base)) {
++            phase = SC(I4(p1 + 0xab) + sel);
++            addr = base + I4(q + 2) + phase * 4;
++            if (phase >= 0 && phase < 16 && dialog_ptr_ok((unsigned)addr)
++                && (table_end <= base || addr + 4 <= table_end)) {
++                slot = I4(addr);
++                if (slot != -1 && !dialog_ptr_ok((unsigned)(table_end + slot)))
++                    slot = -1;
++            }
++        }
++        if (slot == -1) {
+         f_141fc0(p1, arg);
+         { int idx = I2(p1 + 0x1f);
+           short *ps = (short *)I4(p1 + 0x21);
+           ps[idx]++; }
+-    } else {
+-        f_141ef0(p1, I4(p1 + 0x45) + I4(addr));
++        } else {
++        f_141ef0(p1, I4(p1 + 0x45) + slot);
+         if (sel < UC(p1 + 0x19) - 1) {
+             switch (I2(p1 + 0xa9)) {
+             case 0: {
+@@ -789,6 +813,7 @@
+                 break;
+             }
+             }
++        }
+         }
+     }
+     f_141420(p1, 0xff);

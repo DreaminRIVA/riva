@@ -1,0 +1,12 @@
+--- a/gz_06ac20_P1.CPP
++++ b/gz_06ac20_P1.CPP
+@@ -222,7 +222,8 @@
+   switch(mode) {
+   case 13:case 14: {
+    if(state650(who)==1 || state650(who)==4 || state650(who)==0) {
+-    if(pred07b0(held650(who))==1 || state650(who)==0) {
++    /* Port: Ohne Ziel gilt der Standardklang; keine Monsterabfrage ueber Null. */
++    if(state650(who)==0 || pred07b0(held650(who))==1) {
+      switch(flag) {
+       case 1:MSG650(9);
+       case -1:case 0:MSG650(1);

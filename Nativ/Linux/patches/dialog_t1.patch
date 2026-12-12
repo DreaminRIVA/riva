@@ -1,0 +1,38 @@
+--- dialog_t1_P1.CPP
++++ dialog_t1_P1.CPP
+@@ -118,7 +118,9 @@
+     d_1a965c = d_1a1688;
+     if (!((RivaFileManager*)(A(((char*)&d_1c2098))))->f_144870( 0x40000000)) {
+         memcpy(d_1c21b4, &local_1c, 4);
+-        char *out = call_145300(d_1c21b8, 0, 0x20);
++        memset(d_1c21b8, 0, 0x20);
++        /* Original: EDI bleibt d_1c21b4, kein memset-Rueckgabewert. */
++        char *out = d_1c21b4;
+         call_144890(A(((char*)&d_1c2098)), 0x40000000);
+         int i = 0;
+         call_144960_first(A(((char*)&d_1c2098)), A(d_1a168c), 6);
+@@ -138,6 +140,24 @@
+         ((int)(((RivaFileManager*)(A(((char*)&d_1c2098))))->f_144960((void *)( A(d_1a1698)), 6)));
+         ((int)(((RivaFileManager*)(A(((char*)&d_1c2098))))->f_144960((void *)( A(&s)), 7)));
+         ((RivaFileManager*)(A(((char*)&d_1c2098))))->f_1449a0();
++    } else {
++        /* Nur das eindeutige Muster der fruehen Portinitialisierung reparieren:
++           alle103 Datensaetze enden mit denselben vier Sprachtextbytes. */
++        RivaFileManager *file = (RivaFileManager *)&d_1c2098;
++        if (file->f_1448b0(0x40000000, 0x202) == 1) {
++            unsigned char state[0xe82];
++            int damaged = file->f_144920(state, sizeof(state)) == sizeof(state);
++            if (damaged && memcmp(state, "DIALOG", 6) != 0) damaged = 0;
++            int i;
++            for (i = 0; damaged && i < 103; ++i)
++                if (memcmp(state + 6 + i * 36 + 32, "Deut", 4) != 0) damaged = 0;
++            if (damaged) {
++                for (i = 0; i < 103; ++i) memset(state + 6 + i * 36 + 32, 0, 4);
++                file->f_144ab0(0, 0);
++                file->f_144960(state, sizeof(state));
++            }
++            file->f_1449a0();
++        }
+     }
+     d_1a965c = sv;
+ }

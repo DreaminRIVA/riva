@@ -1,20 +1,82 @@
-# Bauen aus dem Quelltext
+# Nativen Windows-Port selbst bauen
 
-Aus dem Projektordner wird der gesamte native Port mit einem Befehl gebaut:
+Diese Anleitung gilt für einen frischen Klon des Repos `riva`. Gebraucht werden nur der Repo-Inhalt und die eigene Installation von *DSA 3: Schatten über Riva* (GOG *Realms of Arkania 3* bzw. V1.12). Das Ergebnis ist bis auf PE-Zeitstempel und PE-Prüfsumme bytegleich mit den veröffentlichten EXEs.
 
-```bash
-python3 Port/bauen_port.py
+## Voraussetzungen
+
+| Was | Version / Hinweis |
+| --- | --- |
+| Windows 10 oder 11 (64 Bit) | Gebaut wird mit dem Windows-Compiler, auch wenn man aus WSL startet. |
+| Python | 3.10 oder neuer. Entweder Windows-Python (`py`/`python`) oder `python3` in WSL. |
+| TDM-GCC | **9.2.0, 64 Bit mit 32-Bit-Unterstützung** (`gcc --version` zeigt `gcc.exe (tdm64-1) 9.2.0`). Installer `tdm64-gcc-9.2.0.exe` von der TDM-GCC-Seite (Standardordner `C:\TDM-GCC-64`) oder als Teil von Embarcadero Dev-C++ 6.3 (`C:\Program Files (x86)\Embarcadero\Dev-Cpp\TDM-GCC-64`). Mit einem anderen GCC läuft der Port vermutlich auch, ist aber nicht bytegleich. |
+| Eigene `RIVA.EXE` | 2.477.899 Bytes, MD5 `fb8f5fc3ba5454c7344c17aaf362de35` (GOG-Fassung). |
+
+Nicht nötig: Watcom, DOSBox, SDL2-DLLs. Den Linux-Port beschreibt `Nativ/Linux/BAUEN.md`. SDL2-Ersatz (`third_party/SDL2`) und `stb_vorbis` liegen im Repo.
+
+## Woher kommen die Spieldaten?
+
+Der Bau liest aus der eigenen `RIVA.EXE` nur den Aufbau des Datensegments (Symbole und Relokationen). In die EXE gelangt kein einziges Originalbyte. Die Daten lädt der Port erst beim Spielstart aus der Installation des Spielers.
+
+`bauen_port.py` sucht die `RIVA.EXE` in dieser Reihenfolge:
+
+1. `--riva-exe PFAD`
+2. `Original\RIVA.EXE` im Repo (neben `Nativ\`)
+3. `Build\RIVA.EXE` im Repo
+4. Ordner aus `SPIELPFAD.txt` im Repo
+5. GOG-Standardordner, z. B. `C:\Program Files (x86)\GOG Galaxy\Games\Realms of Arkania 3`
+
+## Bauen
+
+Aus dem Repo-Ordner (dort, wo `Quelle\`, `Bauen\` und `Nativ\` liegen):
+
+```bat
+py Nativ\bauen_port.py
 ```
 
-## Ablauf
+oder aus WSL:
 
-1. `Port/tools/prepare_sources.py` bereitet die 576 rekonstruierten C++-Einheiten nach `Port/src/cpp/` vor.
-2. `Port/tools/gen_data.py` liest die Symbol- und Relokationsstruktur aus der eigenen `RIVA.EXE` (`2.477.899` Bytes, MD5 `fb8f5fc3ba5454c7344c17aaf362de35`, gesucht unter `Original/RIVA.EXE`, `SPIELPFAD.txt` oder im GOG-Ordner) und erzeugt einen reinen `.bss`-Reservierungsblock (`riva_dgroup.S`) sowie die Relokationstabelle (`0` eingebettete Originalbytes; das Datensegment wird erst beim Spielstart zur Laufzeit aus der `RIVA.EXE` des Spielers geladen).
-3. Alle 576 Einheiten werden mit dem 32-Bit-MinGW-GCC (`g++.exe -m32 -mabi=sysv -std=gnu++98 -fpermissive -funsigned-char -O1`) in den drei Fix-Stufen (`FIX_BUGS=0`, `FIX_BUGS=1`, `FIX_BUGS=2`) übersetzt und über `Port/tools/normalize_objs.py` normalisiert.
-4. Die SDL2-Plattformschicht (`Port/platform/`), der integrierte Win32-SDL2-Provider (`Port/third_party/SDL2/sdl2_win32_provider.c`) und `stb_vorbis` (`Port/third_party/stb_vorbis/stb_vorbis.c`) werden übersetzt und ohne externe DLL-Abhängigkeiten zu `RIVA_PORT_ORIG.EXE`, `RIVA_PORT_WICHTIG.EXE`, `RIVA_PORT_ALLES.EXE` und `RIVA_PORT.EXE` unter `Port/build/` gelinkt.
-5. `python3 Port/tools/pruefe_port_rechte.py` prüft abschließend alle gebauten EXEs im gleitenden 64-Byte-Fenster gegen `RIVA.EXE` (`0` Treffer).
+```bash
+python3 Nativ/bauen_port.py
+```
 
-## Schalter
+Liegt TDM-GCC nicht an einem der Standardorte: `--mingw "D:\Pfad\TDM-GCC-64\bin"` angeben oder die Umgebungsvariable `RIVA_MINGW` setzen.
 
-- `--fix 0`, `--fix 1`, `--fix 2` oder `--fix alle` (Standard: `alle`)
-- `--no-prepare`: überspringt `prepare_sources.py`, wenn `Port/src/cpp/` bereits aktuell ist
+Weitere Schalter: `--fix 0|1|2|alle` (Standard `alle`), `--riva-exe PFAD`, `--no-prepare`, `--quellen-erzwingen`.
+
+## Was passiert
+
+1. `tools/prepare_sources.py` erzeugt `Nativ/src/` (576 Einheiten): die 571 Einheiten aus `Quelle/cpp`, die fünf C++-Anker aus `Nativ/anker/`, Watcom-Eigenheiten in Standard-C++ übersetzt, danach die Portkorrekturen aus `Nativ/patches/` (Kontext muss exakt passen, sonst Abbruch). Weicht eine schon vorhandene Datei in `Nativ/src/cpp` vom neu erzeugten Stand ab, bricht der Schritt ab, statt sie zu überschreiben.
+2. `tools/gen_data.py` erzeugt aus der `RIVA.EXE` den Reservierungsblock des Datensegments (`riva_dgroup.S`, 0 Originalbytes).
+3. Alle Einheiten werden mit `g++ -m32 -mabi=sysv -std=gnu++98 -fpermissive -funsigned-char -O1` in drei Fix-Stufen übersetzt (`FIX_BUGS=0/1/2`), `tools/normalize_objs.py` gleicht die Symbolnamen an.
+4. Plattformschicht (`platform/`), SDL2-Ersatz und `stb_vorbis` werden übersetzt und gelinkt. Zwei feste Erzeugnisse kommen aus `Nativ/generated/` (Funktionsnamen für das Absturzprotokoll, DOS/4GW-Nullseite für den Endkampf).
+
+Arbeitsordner: `Nativ\arbeit\build`. Ergebnis in `Nativ\build\`:
+
+| Datei | Fix-Stufe |
+| --- | --- |
+| `RIVA_PORT_ORIG.EXE` | `FIX_BUGS=0`, Originalverhalten |
+| `RIVA_PORT_WICHTIG.EXE` | `FIX_BUGS=1`, wichtige Fehlerkorrekturen |
+| `RIVA_PORT_ALLES.EXE` | `FIX_BUGS=2`, alle Fehlerkorrekturen |
+| `RIVA_PORT.EXE` | Kopie von `RIVA_PORT_WICHTIG.EXE` |
+
+Ein erster Bau dauert je nach Rechner etwa 5 bis 15 Minuten. Danach werden nur geänderte Einheiten neu übersetzt.
+
+## Prüfen
+
+Vergleich mit den EXEs aus dem Release-Paket (`Riva_Nativ_1.0_Test.zip`, Ordner `bin`):
+
+```bat
+py Nativ\tools\exe_vergleich.py Nativ\build C:\Pfad\zum\entpackten\Riva_Nativ\bin
+```
+
+Erwartet: dreimal `GLEICH (bis auf PE-Zeitstempel/Pruefsumme)`.
+
+Optional die Rechteprüfung (kein 64-Byte-Fenster aus der `RIVA.EXE` in den gebauten EXEs; braucht `Original\RIVA.EXE`):
+
+```bat
+py Nativ\tools\pruefe_port_rechte.py --exe-dir Nativ\build
+```
+
+## Spielen mit der eigenen EXE
+
+Die Startdateien `Nativ\Riva_starten_*.bat` finden die EXEs in `Nativ\build\` von selbst (zuerst wird `bin\` gesucht, dann `build\`). Details stehen in `START_HIER.md`.

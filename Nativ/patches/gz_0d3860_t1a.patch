@@ -1,0 +1,35 @@
+--- a/gz_0d3860_t1a_P1.CPP
++++ b/gz_0d3860_t1a_P1.CPP
+@@ -32,16 +32,17 @@
+     d_1bd766 = 0;
+ }
+ //@ f_0d38b0
+-Rect f_0d38b0()
++/* Port: expliziter Ausgabepuffer wie bei allen Aufrufern; kein GCC-sret/ret4. */
++Rect *f_0d38b0(Rect *out)
+ {
+-    return *(const Rect *)&d_1bf528;
++    return f_0d39e0(out, (const Rect *)&d_1bf528);
+ }
+-void f_0d38d0(Pt p);
++void f_0d38d0(const Pt *p);
+ #pragma aux f_0d38d0 "f_0d38d0"
+ //@ f_0d38d0
+-void f_0d38d0(Pt p) {
++void f_0d38d0(const Pt *p) {
+     if (d_1bf4ef != 1) {
+-        f_0d39d0((S8 *)&d_1bf528, (const S8 *)&p);
++        f_0d39d0((S8 *)&d_1bf528, (const S8 *)p);
+         d_1bf4a2 = d_1bf528.a; d_1bf4a8 = d_1bf528.c; d_1bf49e = 7; f_0d2b70();
+         d_1bf4a2 = d_1bf528.b; d_1bf4a8 = d_1bf528.d; d_1bf49e = 8; f_0d2b70();
+     }
+@@ -49,7 +50,8 @@
+ //@ f_0d3950
+ void f_0d3950(unsigned short a, unsigned short b, unsigned short c, unsigned short d)
+ {
+-    f_0d38d0(Pt(a, b, c, d));
++    Pt rect(a, b, c, d);
++    f_0d38d0(&rect);
+ }
+ //@ f_0d3980
+ short f_0d3980()

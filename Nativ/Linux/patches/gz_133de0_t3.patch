@@ -1,0 +1,11 @@
+--- a/gz_133de0_t3_P1.CPP
++++ b/gz_133de0_t3_P1.CPP
+@@ -58,7 +58,7 @@
+ }
+ 
+ //@ f_134030
+-short f_134030(signed char a, short b, int c)
++int f_134030(signed char a, short b, int c)
+ {
+     if (b < (short)0x23) c = d_1c0dd4[b];
+     return c;

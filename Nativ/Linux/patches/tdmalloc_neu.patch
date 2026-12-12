@@ -1,0 +1,31 @@
+--- a/tdmalloc_neu_P1.CPP
++++ b/tdmalloc_neu_P1.CPP
+@@ -26,6 +26,8 @@
+ int f_144bf0(const char *a, const char *b);
+ int f_15e469(const char *a, const char *b);
+ int f_15fdd5(int a, int b, int c, int d);
++int f_15e65b(void *buf, int sz, int cnt, int fp);
++int f_1452bc(int fd);
+ int f_15e836(int a);
+ int f_14572e(char *, const char *, ...);
+ void  f_160320(void *buf);
+@@ -177,13 +179,15 @@
+     d_1c27a8[0] = 0;
+     if (strcmp(p, d_1c0b00) == 0) {
+         sprintf(d_1c27a8, d_1b837b, d_1a9674, p + 10, p + 10);
+-        FILE *f = fopen(d_1c27a8, d_1b8383);
++        int f = f_15e469(d_1c27a8, d_1b8383); // Port: virtuellen DOS-Pfad auf Spielordner abbilden
+         if (f) {
+-            long n = filelength(fileno(f));
++            long n = f_1452bc(*(int *)(f + 0x10));
++            // Fruehe Port-Spielstaende enthalten leere Szenendateien.
++            if (n <= 0) { f_15e836(f); return; }
+             char *buf = new (mark(d_1a7f38, 330)) char[n];
+             if (buf) {
+-                fread(buf, 1, n, f);
+-                fclose(f);
++                f_15e65b(buf, 1, n, f);
++                f_15e836(f);
+                 f_160320(buf);
+                 delete [] buf;
+             }

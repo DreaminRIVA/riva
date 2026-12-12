@@ -1,0 +1,11 @@
+--- exposami_P1.CPP
++++ exposami_P1.CPP
+@@ -66,7 +66,7 @@
+  * - Rückgabewert: Keiner (void, bzw. self in eax).
+  * - Wichtige Variablen: Keine.
+  === Ende Beschreibung === */
+-void f_0696b0(List *self) { self->n = 0; self->p = 0; }
++List *f_0696b0(List *self) { self->n = 0; self->p = 0; return self; }
+ //@ f_0696c0
+ /* === Beschreibung (Katalog) ===
+  * - Zweck im Spiel: Destruktor der Objektliste List: Gibt bei n > 0 das dynamisch reservierte Array self->p

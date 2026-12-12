@@ -1,0 +1,11 @@
+--- sacc_t2_P1.CPP
++++ sacc_t2_P1.CPP
+@@ -67,7 +67,7 @@
+ int f_14bb40(int p1, int p2, int p3, int p4, int p5, int p6, int p7);// reg - stapel 12
+ int f_14d040();                       // nicht in clobber.tsv
+ // --- Daten (Breite aus Casts im Entwurf geraten; Strings immer extern, Pass 1 baut keine Datenstuecke ein) ---
+-extern int d_0a0000;                    // 0x0A0000
++extern int d_0a0000;                    // ((int)(uintptr_t)port_get_vram())
+ extern int d_0e000f;                    // 0x0E000F
+ extern int d_1a34e0;                    // 0x1A34E0
+ extern int d_1a9698;                    // 0x1A9698

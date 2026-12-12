@@ -1,0 +1,15 @@
+--- tdmalloc_neu_P1.CPP
++++ tdmalloc_neu_P1.CPP
+@@ -177,9 +177,11 @@
+     d_1c27a8[0] = 0;
+     if (strcmp(p, d_1c0b00) == 0) {
+         sprintf(d_1c27a8, d_1b837b, d_1a9674, p + 10, p + 10);
+-        FILE *f = fopen(d_1c27a8, d_1b8383);
++        FILE *f = (FILE *)f_15e469(d_1c27a8, d_1b8383); // Port: virtuellen DOS-Pfad auf Spielordner abbilden
+         if (f) {
+             long n = filelength(fileno(f));
++            // Fruehe Port-Spielstaende enthalten leere Szenendateien.
++            if (n <= 0) { fclose(f); return; }
+             char *buf = new (mark(d_1a7f38, 330)) char[n];
+             if (buf) {
+                 fread(buf, 1, n, f);

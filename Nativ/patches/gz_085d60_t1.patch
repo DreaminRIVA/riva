@@ -1,0 +1,11 @@
+--- a/gz_085d60_t1_P1.CPP
++++ b/gz_085d60_t1_P1.CPP
+@@ -320,7 +320,7 @@
+                                 f_0432c0((struct hero *)(p2), tgt);
+                             }
+                         }
+-                        if (((char)(f_0432b0((struct hero *)(p2)))) != 0xff) {
++                        if (((unsigned char)(f_0432b0((struct hero *)(p2)))) != 0xff) {
+                             f_042800((struct hero *)(p2), 2);
+                             f_043430(p2, -3);
+                             done = 1;

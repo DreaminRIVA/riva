@@ -1,0 +1,11 @@
+--- a/fz_15689d_t1_P1.CPP
++++ b/fz_15689d_t1_P1.CPP
+@@ -195,7 +195,7 @@
+                     src = (unsigned char *)*row + left;
+                     if (reverse != 0) { src += w; dst += w; }
+                     {
+-                        extern int d_1a9ba0, d_1a9ba4;
++                        extern unsigned char d_1a9ba0, d_1a9ba4;
+                         if (m == 0) {
+                             memcpy(dst, src, w);
+                         } else if (m == 1) {

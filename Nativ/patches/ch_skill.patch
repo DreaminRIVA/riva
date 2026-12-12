@@ -1,0 +1,28 @@
+--- ch_skill_P1.CPP
++++ ch_skill_P1.CPP
+@@ -568,21 +568,21 @@
+ void f_03adba(int, short, signed char);
+ void f_03af30(int p1, short p2, signed char p3)
+ {
++    int f_0bf680(void *);
++    int f_0ce7e0(void *, int);
+     void f_125400(void *, void *, void *, void *);
+     struct PL pl;
+     struct Q q;
+     volatile short skill;
+     signed char change;
++    signed char first, second;
++    int r;
+ 
+     skill = p2;
+     change = (signed char)(p3 - *(signed char *)(p1 + p2 + 0x11a));
+     *(signed char *)(p1 + p2 + 0x11a) = p3;
+     if (change == 0) return;
+     if (p2 > 6) return;
+-    int f_0bf680(void *);
+-    int f_0ce7e0(void *, int);
+-    signed char first, second;
+-    int r;
+     if (f_043e30(p1) == 0) {
+         f_0ce7c0(&q);
+         f_125400(&pl, &d_1c349c, &d_1c3870, &d_1c3498);

@@ -44,3 +44,8 @@ Linux/starten.conf
 # --- Python-Zwischendateien ---
 __pycache__/
 *.py[cod]
+
+# --- Nativ-Port: Bau- und Arbeitsordner (werden beim Bauen erzeugt) ---
+Nativ/arbeit/
+Nativ/build/
+Nativ/src/

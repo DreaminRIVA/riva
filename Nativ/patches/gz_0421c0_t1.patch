@@ -1,0 +1,17 @@
+--- gz_0421c0_t1_P1.CPP
++++ gz_0421c0_t1_P1.CPP
+@@ -196,7 +196,13 @@
+  * - Eingaben und Rückgabe: Die Funktion erhält den Heldenzeiger (p) und gibt den Typus als signed char zurück.
+  * - Wichtige Variablen: Liest das Feld p->type (Offset 0x33).
+  === Ende Beschreibung === */
+-signed char f_042350(hero *p) { return (unsigned char)p->type; }
++#ifndef __WATCOMC__
++extern "C" unsigned char riva_dos_zero_page[4096];
++#define RIVA_DOS_HERO_PTR(p) ((p) ? (p) : (hero *)(void *)riva_dos_zero_page)
++#else
++#define RIVA_DOS_HERO_PTR(p) (p)
++#endif
++signed char f_042350(hero *p) { return (unsigned char)RIVA_DOS_HERO_PTR(p)->type; }
+ //@ f_042360
+ /* === Beschreibung (Katalog) ===
+  * - Spielwirkung: Berechnet den geschlechtsspezifischen Klassenindex (0 bis 19) für Text- und Grafiktabellen aus

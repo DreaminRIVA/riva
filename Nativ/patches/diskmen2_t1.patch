@@ -1,0 +1,21 @@
+--- diskmen2_t1_P1.CPP
++++ diskmen2_t1_P1.CPP
+@@ -421,6 +421,18 @@
+         if (Lo::s(rd) == (short)0) break;
+         w = 0;
+         rd = f_144e8b(d_1c2140, &w, 4);
++        /* Fruehe Portstaende speicherten . und .. als TEMP mit Laenge13,
++           schrieben aber14 Namensbytes. Diese leeren Verzeichniseintraege
++           ueberspringen, damit die folgenden echten Dateien erhalten bleiben. */
++        if (rd == 4 && w == 0x504d4554) {
++            int pos = f_145279(d_1c2140, 0, 1);
++            short size;
++            char name[14];
++            if (f_144e8b(d_1c2140, &size, 2) == 2 && size == 13 &&
++                f_144e8b(d_1c2140, name, 14) == 14 && name[0] == '.' &&
++                (name[1] == 0 || (name[1] == '.' && name[2] == 0))) continue;
++            f_145279(d_1c2140, pos, 0);
++        }
+         if (p2 == w && (short)cnt++ == (short)p3) {
+             found = 1;
+         } else {

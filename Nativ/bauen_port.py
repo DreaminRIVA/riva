@@ -13,6 +13,10 @@ Ablauf:
 4. Normalisiert alle COFF-Symboltabellen ueber Port/tools/normalize_objs.py und erzeugt
    Port/build/generated/dtor_wrappers.inc.
 5. Kompiliert die SDL2-Plattformschicht (Port/platform/) und linkt Port/build/RIVA_PORT.EXE.
+
+Laeuft unter Windows (python bauen_port.py) oder aus WSL (python3 bauen_port.py); der Compiler ist in
+beiden Faellen der Windows-MinGW TDM-GCC 9.2.0 (tdm64-1). Im GitHub-Klon heisst Port/ dort Nativ/.
+Compilerordner: --mingw, Umgebungsvariable RIVA_MINGW oder einer der Standardorte (MINGW_KANDIDATEN).
 """
 
 from __future__ import annotations
@@ -30,31 +34,103 @@ from pathlib import Path
 PORT_DIR = Path(__file__).resolve().parent
 ROOT_DIR = PORT_DIR.parent
 WIN_BUILD_DIR = PORT_DIR / "arbeit" / "build"
-MINGW_BIN_WSL = "/mnt/c/Program Files (x86)/Embarcadero/Dev-Cpp/TDM-GCC-64/bin"
+IS_WIN = os.name == "nt"   # True: natives Windows-Python; sonst WSL
+# Standardorte des Compilers (Windows-Pfade): TDM-GCC-Installer und Embarcadero Dev-C++ 6.x
+MINGW_KANDIDATEN = [
+    r"C:\TDM-GCC-64\bin",
+    r"C:\Program Files (x86)\Embarcadero\Dev-Cpp\TDM-GCC-64\bin",
+    r"C:\Program Files\Embarcadero\Dev-Cpp\TDM-GCC-64\bin",
+]
+MINGW_BIN = ""             # wird in main() festgelegt (Windows-Pfad)
+SOLL_GCC = "gcc.exe (tdm64-1) 9.2.0"
 
 
 def win_path(path: Path) -> str:
+    if IS_WIN:
+        return str(path.resolve())
     return subprocess.check_output(["wslpath", "-w", str(path.resolve())]).decode().strip()
+
+
+def lokal_path(win: str) -> Path:
+    """Windows-Pfad -> Pfad fuer dieses Python (unter WSL ueber wslpath)."""
+    if IS_WIN:
+        return Path(win)
+    return Path(subprocess.check_output(["wslpath", "-u", win]).decode().strip())
+
+
+def finde_mingw(explizit: str | None) -> str:
+    kandidaten = [explizit] if explizit else ([os.environ["RIVA_MINGW"]] if os.environ.get("RIVA_MINGW") else MINGW_KANDIDATEN)
+    for k in kandidaten:
+        try:
+            if (lokal_path(k) / "g++.exe").is_file():
+                return k
+        except (subprocess.CalledProcessError, OSError):
+            pass
+    raise SystemExit("ABBRUCH: TDM-GCC 9.2.0 (g++.exe) nicht gefunden in: " + "; ".join(kandidaten)
+                     + ". Ordner mit --mingw oder RIVA_MINGW angeben (siehe BAUEN.md).")
+
+
+def powershell_bin() -> str:
+    ps = shutil.which("powershell.exe")
+    if ps:
+        return ps
+    return str(lokal_path(r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"))
 
 
 def run_cmd_win(cmd_str: str, cwd: Path | None = None) -> None:
     """Begrenzter Lauf ohne Konsolenfenster; eigene Befehlsdatei je Parallelauftrag."""
     cwd = cwd or WIN_BUILD_DIR
+    if IS_WIN:
+        # Gleicher Aufruf wie in tools/win_cmd.ps1: cmd.exe /d /s /c <Befehl> mit TDM-GCC vorn im PATH.
+        env = os.environ.copy()
+        env["PATH"] = MINGW_BIN + os.pathsep + env.get("PATH", "")
+        try:
+            res = subprocess.run("cmd.exe /d /s /c " + cmd_str, cwd=str(cwd), env=env,
+                                 stdin=subprocess.DEVNULL, timeout=180,
+                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        except subprocess.TimeoutExpired:
+            raise RuntimeError(f"Windows command timed out: {cmd_str}")
+        if res.returncode != 0:
+            raise RuntimeError(f"Windows command failed ({res.returncode}): {cmd_str}")
+        return
     cmd_file = cwd / ("_win_cmd_" + uuid.uuid4().hex + ".txt")
     cmd_file.write_text(cmd_str.replace("\r\n", "\n"), encoding="utf-8")
-    ps_bin = shutil.which("powershell.exe") or "/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"
     res = subprocess.run(
-        [ps_bin, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+        [powershell_bin(), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
          "-File", win_path(PORT_DIR / "tools" / "win_cmd.ps1"),
-         "-CmdFile", win_path(cmd_file), "-WorkDir", win_path(cwd), "-Seconds", "180"],
+         "-CmdFile", win_path(cmd_file), "-WorkDir", win_path(cwd), "-Seconds", "180",
+         "-MinGW", MINGW_BIN],
         cwd=str(cwd), stdin=subprocess.DEVNULL, timeout=195,
     )
     if res.returncode != 0:
         raise RuntimeError(f"Windows command failed ({res.returncode}): {cmd_str}")
 
 
+def gcc_version() -> str:
+    exe = lokal_path(MINGW_BIN) / "gcc.exe"
+    try:
+        return subprocess.check_output([str(exe), "--version"], stdin=subprocess.DEVNULL,
+                                       timeout=60).decode(errors="replace").splitlines()[0].strip()
+    except Exception as e:  # nur fuer die Warnung
+        return f"unbekannt ({e})"
+
+
+def finde_riva_exe(explizit: Path | None) -> Path:
+    """Original/RIVA.EXE neben Nativ/ bzw. Port/, sonst SPIELPFAD.txt oder GOG-Standardordner (gen_data.py)."""
+    sys.path.insert(0, str(PORT_DIR / "tools"))
+    import gen_data
+    try:
+        exe = gen_data.locate_original_exe(str(explizit) if explizit else None)
+    except FileNotFoundError as e:
+        raise SystemExit("ABBRUCH: " + str(e))
+    md5 = hashlib.md5(exe.read_bytes()).hexdigest()
+    if md5 != "fb8f5fc3ba5454c7344c17aaf362de35":
+        raise SystemExit(f"ABBRUCH: {exe} hat MD5 {md5}, erwartet fb8f5fc3ba5454c7344c17aaf362de35 (RIVA.EXE V1.12/GOG).")
+    return exe
+
+
 def main() -> int:
-    global WIN_BUILD_DIR
+    global WIN_BUILD_DIR, MINGW_BIN
     import argparse
     from concurrent.futures import ThreadPoolExecutor
 
@@ -62,9 +138,23 @@ def main() -> int:
     ap.add_argument("--fix", default="alle", choices=["0", "1", "2", "alle"], help="Welche Fix-Stufe(n) gebaut werden sollen (Standard: alle)")
     ap.add_argument("--extra-defs", default="", help="Zusaetzliche -D-Schalter (z. B. '-DFIX_R001=0 -DFIX_EXPLOITS=0')")
     ap.add_argument("--no-prepare", action="store_true", help="Ueberspringt prepare_sources.py (wenn Port/src/cpp bereits aktuell ist)")
+    ap.add_argument("--quellen-erzwingen", action="store_true",
+                    help="prepare_sources.py darf abweichende Dateien in Port/src/cpp ueberschreiben (Hand-Aenderungen gehen verloren)")
     ap.add_argument("--build-dir", type=Path, default=WIN_BUILD_DIR)
     ap.add_argument("--out-dir", type=Path, default=PORT_DIR / "build")
+    ap.add_argument("--mingw", default=None,
+                    help="Windows-Pfad zum bin-Ordner von TDM-GCC 9.2.0 (sonst RIVA_MINGW bzw. Standardorte)")
+    ap.add_argument("--riva-exe", type=Path, default=None,
+                    help="Eigene Original-RIVA.EXE (sonst Original/RIVA.EXE, SPIELPFAD.txt oder GOG-Standardordner)")
     args = ap.parse_args()
+    MINGW_BIN = finde_mingw(args.mingw)
+    gv = gcc_version()
+    print(f"Compiler: {MINGW_BIN} -> {gv}", flush=True)
+    if gv != SOLL_GCC:
+        print(f"WARNUNG: erwartet '{SOLL_GCC}'. Mit einem anderen Compiler laeuft der Port vielleicht, "
+              "ist aber nicht bytegleich mit den veroeffentlichten EXEs.", flush=True)
+    riva_exe = finde_riva_exe(args.riva_exe)
+    print(f"Original: {riva_exe}", flush=True)
     WIN_BUILD_DIR = args.build_dir.resolve()
     out_dir = args.out_dir.resolve()
     for directory in [WIN_BUILD_DIR, out_dir]:
@@ -79,7 +169,11 @@ def main() -> int:
 
     if not args.no_prepare:
         print("[1/5] Bereite Port-Quellen vor (prepare_sources.py)...", flush=True)
-        subprocess.run([sys.executable, str(PORT_DIR / "tools" / "prepare_sources.py")], check=True)
+        prep = [sys.executable, str(PORT_DIR / "tools" / "prepare_sources.py")]
+        if args.quellen_erzwingen:
+            prep.append("--erzwingen")
+        # prepare_sources.py bricht ab, statt Hand-Aenderungen in Port/src/cpp still zu ueberschreiben
+        subprocess.run(prep, check=True)
     else:
         print("[1/5] Ueberspringe prepare_sources.py (--no-prepare aktiv)...", flush=True)
 
@@ -88,25 +182,25 @@ def main() -> int:
     dgroup_o = WIN_BUILD_DIR / "riva_dgroup.o"
     # Auch Generator-, Original- und Symbolaenderungen muessen den Datenbau erneuern.
     data_config = {"generator": hashlib.sha256((PORT_DIR / "tools/gen_data.py").read_bytes()).hexdigest(),
-                   "original": hashlib.sha256((ROOT_DIR / "Original/RIVA.EXE").read_bytes()).hexdigest(),
+                   "original": hashlib.sha256(riva_exe.read_bytes()).hexdigest(),
                    "sources": hashlib.sha256(b"".join(p.read_bytes() for folder in [PORT_DIR / "src/cpp", PORT_DIR / "src/inc", PORT_DIR / "platform"]
                        for p in sorted(folder.glob("*")) if p.is_file())).hexdigest()}
     data_config_file = WIN_BUILD_DIR / "data_config.json"
     if (not dgroup_o.exists() or not data_config_file.exists()
-            or json.loads(data_config_file.read_text()) != data_config):
+            or json.loads(data_config_file.read_text(encoding="utf-8")) != data_config):
         subprocess.run(
             [
                 sys.executable,
                 str(PORT_DIR / "tools" / "gen_data.py"),
                 "--exe",
-                str(ROOT_DIR / "Original" / "RIVA.EXE"),
+                str(riva_exe),
                 "--out",
                 str(dgroup_s),
             ],
             check=True,
         )
         run_cmd_win("gcc.exe -m32 -c riva_dgroup.S -o riva_dgroup.o")
-        data_config_file.write_text(json.dumps(data_config, indent=2))
+        data_config_file.write_text(json.dumps(data_config, indent=2), encoding="utf-8", newline="\n")
 
     print("[3/5] Synchronisiere Header und geaenderte Einheiten...")
     for h in (PORT_DIR / "src" / "inc").glob("*"):
@@ -121,7 +215,7 @@ def main() -> int:
               "headers": {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
                           for p in sorted((PORT_DIR / "src/inc").glob("*")) if p.is_file()}}
     config_file = WIN_BUILD_DIR / "compile_config.json"
-    force = not config_file.exists() or json.loads(config_file.read_text()) != config
+    force = not config_file.exists() or json.loads(config_file.read_text(encoding="utf-8")) != config
     to_compile_0: list[str] = []
     fix_sensitive_units: set[str] = set()
     for u in units:
@@ -194,11 +288,19 @@ def main() -> int:
                 check=True,
             )
 
+    # Feste Erzeugnisse (Symboltabelle fuer absturz.log, DOS/4GW-Nullseite) kommen aus generated/;
+    # ihr Erzeuger ist nicht Teil des Repos (K115, 12.12.2026).
+    for g in ("riva_symtab.inc", "riva_dos_ivt.inc"):
+        quelle = PORT_DIR / "generated" / g
+        if not quelle.is_file():
+            raise SystemExit(f"ABBRUCH: {quelle} fehlt.")
+        shutil.copy2(quelle, PORT_DIR / "build" / "generated" / g)
+
     # Attributtabellen im CODE-Segment sind keine aufrufbaren Funktionen.
     # Alte Absturz-Symboltabellen enthielten dafuer sieben Stub-Adressen.
     symtab = PORT_DIR / "build/generated/riva_symtab.inc"
     if symtab.exists():
-        table = symtab.read_text()
+        table = symtab.read_text(encoding="utf-8")
         kept = []
         for line in table.splitlines(True):
             symbol = re.search(r"(?:_f_|Lstr_f_)([0-9a-f]{6})", line)
@@ -208,15 +310,16 @@ def main() -> int:
         table = "".join(kept)
         count = len(re.findall(r"\.long _f_[0-9a-f]{6}, Lstr_f_", table))
         table = re.sub(r"g_riva_func_syms_count = \d+u", "g_riva_func_syms_count = %du" % count, table)
-        symtab.write_text(table)
+        symtab.write_text(table, encoding="utf-8", newline="\n")
 
     print("[5/5] Kompiliere SDL2-Plattformschicht und linke Varianten...")
     shutil.copytree(PORT_DIR / "platform", WIN_BUILD_DIR / "platform", dirs_exist_ok=True)
     shutil.copytree(PORT_DIR / "third_party", WIN_BUILD_DIR / "third_party", dirs_exist_ok=True)
     shutil.copytree(PORT_DIR / "build" / "generated", WIN_BUILD_DIR / "build" / "generated", dirs_exist_ok=True)
-    crt_text = (PORT_DIR / "platform/riva_crt_and_stubs.cpp").read_text()
-    crt_text = crt_text.replace('../src/inc/', 'inc/').replace('../build/generated/', 'build/generated/')
-    (WIN_BUILD_DIR / "riva_crt_and_stubs.cpp").write_text(crt_text)
+    # Byteweise, damit Zeilenenden und Umlaute unter Windows und WSL gleich bleiben.
+    crt_text = (PORT_DIR / "platform/riva_crt_and_stubs.cpp").read_bytes()
+    crt_text = crt_text.replace(b'../src/inc/', b'inc/').replace(b'../build/generated/', b'build/generated/')
+    (WIN_BUILD_DIR / "riva_crt_and_stubs.cpp").write_bytes(crt_text)
     shutil.copy2(PORT_DIR / "platform" / "riva_3d_brender.cpp", WIN_BUILD_DIR / "riva_3d_brender.cpp")
 
     run_cmd_win(
@@ -249,9 +352,9 @@ def main() -> int:
             f"{o_dir}/{u['unit']}.o" if (WIN_BUILD_DIR / o_dir / f"{u['unit']}.o").exists() else f"obj/{u['unit']}.o"
             for u in units
         ]
-        (WIN_BUILD_DIR / rsp_file).write_text("\n".join(rsp_items) + "\n", encoding="utf-8")
+        (WIN_BUILD_DIR / rsp_file).write_text("\n".join(rsp_items) + "\n", encoding="utf-8", newline="\n")
         if f_id == "0":
-            (WIN_BUILD_DIR / "objs.rsp").write_text("\n".join(rsp_items) + "\n", encoding="utf-8")
+            (WIN_BUILD_DIR / "objs.rsp").write_text("\n".join(rsp_items) + "\n", encoding="utf-8", newline="\n")
         run_cmd_win(f"g++.exe -m32 -mabi=sysv -mwindows -Wl,--strip-debug -Wl,--allow-multiple-definition -o {exe_name} @{rsp_file} -lgdi32 -luser32 -lwinmm")
         built_exe = WIN_BUILD_DIR / exe_name
         # Ungenutztes Dateialignment-Padding am Sektionsende mit 0x90 (NOP) markieren,
@@ -286,7 +389,7 @@ def main() -> int:
         shutil.copy2(default_src, out_main)
         shutil.copy2(default_src, WIN_BUILD_DIR / "RIVA_PORT.EXE")
         print(f"Fertig: Standard-EXE {out_main} ({out_main.stat().st_size:,} Bytes)")
-    config_file.write_text(json.dumps(config, indent=2))
+    config_file.write_text(json.dumps(config, indent=2), encoding="utf-8", newline="\n")
     return 0
 
 

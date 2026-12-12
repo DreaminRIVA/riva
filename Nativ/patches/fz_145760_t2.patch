@@ -1,0 +1,17 @@
+--- fz_145760_t2_P1.CPP
++++ fz_145760_t2_P1.CPP
+@@ -72,7 +72,13 @@
+ #define US(o) (*(unsigned short *)(p + (o)))
+ #define AA(i) (*(int *)((short)(i) * 4 + p + 0x24))
+ #define DD(i) d_1c3920[(short)(i)]
+-struct HT { char pad[0x21a]; HT(int, int, int, int, int, int, int, int, int); ~HT(); };
++extern "C" void *f_1461f4(void *, int, int, short, int, int, int, int, int, int);
++extern "C" void *f_1462d3(void *, int);
++struct HT {
++    char pad[0x21a];
++    HT(int a, int b, int c, int d, int e, int f, int g, int h, int i) { f_1461f4(this, a, b, (short)c, d, e, f, g, h, i); }
++    ~HT() { f_1462d3(this, 0); }
++};
+ typedef int (*VF)(int, int, int);
+ typedef unsigned (*VF1)(int);
+ typedef void (*VF0)(int);

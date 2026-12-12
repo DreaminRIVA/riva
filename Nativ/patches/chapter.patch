@@ -1,0 +1,17 @@
+--- a/chapter_P1.CPP
++++ b/chapter_P1.CPP
+@@ -613,8 +613,12 @@
+                 }
+                 rtw = window; window = rtw;
+                 delete window;
+-                struct WinDel { virtual ~WinDel() {} };
+-                delete (WinDel *)win;
++                /* Port: Watcom-Destruktor ist Slot 0 mit Loeschflag 2.
++                 * GCCs deleting-destructor waere Slot 1 (hier Zeichenausgabe). */
++                if (win) {
++                    typedef void (*WatcomDtor)(void *, unsigned);
++                    ((WatcomDtor)(*(void ***)win)[0])(win, 2);
++                }
+                 delete screen;
+                 result = (short)rr;
+                 for (;;) {

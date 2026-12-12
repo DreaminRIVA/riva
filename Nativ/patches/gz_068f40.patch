@@ -1,0 +1,15 @@
+--- a/gz_068f40_P1.CPP
++++ b/gz_068f40_P1.CPP
+@@ -165,8 +165,12 @@
+  *   - d_1c219e (Timer-Tick-Flag, das anzeigt, dass ein neuer Frame-/Zeit-Tick abgearbeitet werden muss).
+  *   - d_1bd914, d_1bc760, d_1bc5f4, d_1c2a80 (Zeiger und Statusflags für aktive Subsysteme).
+  === Ende Beschreibung === */
++extern "C" void riva_pump_timers_and_events(void);
++
+ void f_069460()
+ {
++    /* Port: DOS-Interrupts laufen hier kooperativ weiter, auch in Animations-Warteschleifen. */
++    riva_pump_timers_and_events();
+     if (d_1bd914) f_076a40(d_1bd914);
+     if (d_1c219e == 1) {
+         if (d_1c219a != (short)0 && d_1bf230.f_0bba10() && !d_1c2c64.f_0e3360())

@@ -18,12 +18,58 @@ import shutil
 import tarfile
 from pathlib import Path
 
+import os
+
 HERE = Path(__file__).resolve().parent
 PORT_DIR = HERE.parent
 REPO_ROOT = PORT_DIR.parent
 
-GH_QUELLE = REPO_ROOT / "GitHub_Vorbereitung" / "riva" / "Quelle"
-BAUSTAND_TGZ = REPO_ROOT / "GitHub_Vorbereitung" / "riva" / "Bauen" / "baustand.tgz"
+# Wo liegt die rekonstruierte Quelle? (K115, 12.12.2026)
+#   1. Umgebungsvariable RIVA_QUELLE (Ordner mit cpp/ und inc/; baustand.tgz dann unter ../Bauen/)
+#   2. GitHub-Klon: <Repo>/Nativ/tools -> <Repo>/Quelle und <Repo>/Bauen/baustand.tgz
+#      (Linux-Port: <Repo>/Nativ/Linux/tools, daher auch eine Ebene hoeher suchen)
+#   3. Projektordner: <Projekt>/Port/tools -> <Projekt>/GitHub_Vorbereitung/riva/Quelle (bisheriger Ablauf;
+#      Linux: <Projekt>/Linux_Mac/riva_port/tools)
+BASEN = [REPO_ROOT, REPO_ROOT.parent]
+
+
+def _finde_quelle() -> tuple[Path, Path]:
+    kandidaten = []
+    if os.environ.get("RIVA_QUELLE"):
+        q = Path(os.environ["RIVA_QUELLE"]).resolve()
+        kandidaten.append((q, q.parent / "Bauen" / "baustand.tgz"))
+    for basis in BASEN:
+        kandidaten.append((basis / "Quelle", basis / "Bauen" / "baustand.tgz"))
+    for basis in BASEN:
+        gh = basis / "GitHub_Vorbereitung" / "riva"
+        kandidaten.append((gh / "Quelle", gh / "Bauen" / "baustand.tgz"))
+    for quelle, tgz in kandidaten:
+        if (quelle / "cpp").is_dir() and any((quelle / "cpp").glob("*_P1.CPP")) and (quelle / "inc").is_dir() and tgz.is_file():
+            return quelle, tgz
+    raise SystemExit("ABBRUCH: Rekonstruierte Quelle nicht gefunden (gesucht: "
+                     + ", ".join(str(q) for q, _ in kandidaten)
+                     + "). Im GitHub-Klon muessen Quelle/cpp, Quelle/inc und Bauen/baustand.tgz neben Nativ/ liegen.")
+
+
+GH_QUELLE, BAUSTAND_TGZ = _finde_quelle()
+
+# Die fuenf C++-Anker (im DOS-Bau Assembler) gehoeren nicht zu Quelle/cpp. Im GitHub-Klon liegen sie
+# unter Nativ/anker/ (vom Linux-Port aus eine Ebene hoeher), im Projektordner unter Quelle/cpp/p3 bzw. p1.
+ANKER = {
+    "gz_0d451f_t1": "p3",
+    "fz_17c708_t3": "p1",
+    "fz_17e4a0_t2": "p3",
+    "fz_199700_t1": "p3",
+    "fz_199700_t2": "p3",
+}
+
+
+def anker_quelle(unit: str) -> Path:
+    for p in [PORT_DIR / "anker" / f"{unit}_P1.CPP", PORT_DIR.parent / "anker" / f"{unit}_P1.CPP"] + \
+             [basis / "Quelle" / "cpp" / ANKER[unit] / f"{unit}_P1.CPP" for basis in BASEN]:
+        if p.is_file():
+            return p
+    raise SystemExit(f"ABBRUCH: C++-Anker {unit}_P1.CPP fehlt (erwartet in {PORT_DIR / 'anker'}).")
 
 SRC_DIR = PORT_DIR / "src"
 SRC_CPP = SRC_DIR / "cpp"
@@ -1322,6 +1368,7 @@ void dsa_platform_run_pending_3d_actions(void);
 #endif /* WATCOM_COMPAT_H */
 """,
         encoding="utf-8",
+        newline="\n",
     )
 
     (SRC_INC / "i86.h").write_text(
@@ -1380,6 +1427,7 @@ void f_149caa(void *sregs);
 #endif /* PORT_I86_H */
 """,
         encoding="utf-8",
+        newline="\n",
     )
 
     (SRC_INC / "bios.h").write_text(
@@ -1407,6 +1455,7 @@ void f_149caa(void *sregs);
 #endif /* PORT_BIOS_H */
 """,
         encoding="utf-8",
+        newline="\n",
     )
 
     (SRC_INC / "dos.h").write_text(
@@ -1469,6 +1518,7 @@ void f_15e97a(void *handler);
 #endif /* PORT_DOS_H */
 """,
         encoding="utf-8",
+        newline="\n",
     )
 
     (SRC_INC / "conio.h").write_text(
@@ -1490,6 +1540,7 @@ void f_15e97a(void *handler);
 #endif /* PORT_CONIO_H */
 """,
         encoding="utf-8",
+        newline="\n",
     )
 
 
@@ -1517,36 +1568,30 @@ def extract_pragma_aliases(text: str) -> dict[str, str]:
 
 
 def main():
+    import argparse
+    ap = argparse.ArgumentParser(description="Bereitet die Riva-Quellen fuer den nativen Port nach Port/src/ vor.")
+    ap.add_argument("--erzwingen", action="store_true",
+                    help="Abweichende Dateien in Port/src/cpp trotzdem ueberschreiben (Hand-Aenderungen gehen verloren)")
+    args = ap.parse_args()
+
     bounds = load_unit_bounds()
     SRC_CPP.mkdir(parents=True, exist_ok=True)
     SRC_INC.mkdir(parents=True, exist_ok=True)
 
-    # 1. Kopiere Original-Header aus GitHub_Vorbereitung/riva/Quelle/inc nach Port/src/inc
-    for h in sorted((GH_QUELLE / "inc").iterdir()):
-        if h.is_file():
-            shutil.copy2(h, SRC_INC / h.name)
-            shutil.copy2(h, SRC_INC / h.name.upper())
-            shutil.copy2(h, SRC_INC / h.name.lower())
-
-    write_compat_headers()
-
-    # 2. Kopiere und bereite alle 571 Einheiten + verfügbare C++-Anker vor
+    # 1. Alle 571 Einheiten + verfügbare C++-Anker zuerst nur im Speicher vorbereiten
     total_removed = 0
     unit_aliases = {}
     manifest = []
+    ausgaben = []
 
-    cpp_files = sorted((GH_QUELLE / "cpp").glob("*_P1.CPP"))
-    anchor_sources = {
-        "gz_0d451f_t1": REPO_ROOT / "Quelle" / "cpp" / "p3" / "gz_0d451f_t1_P1.CPP",
-        "fz_17c708_t3": REPO_ROOT / "Quelle" / "cpp" / "p1" / "fz_17c708_t3_P1.CPP",
-        "fz_17e4a0_t2": REPO_ROOT / "Quelle" / "cpp" / "p3" / "fz_17e4a0_t2_P1.CPP",
-        "fz_199700_t1": REPO_ROOT / "Quelle" / "cpp" / "p3" / "fz_199700_t1_P1.CPP",
-        "fz_199700_t2": REPO_ROOT / "Quelle" / "cpp" / "p3" / "fz_199700_t2_P1.CPP",
-    }
+    # Nach Dateiname als Zeichenkette sortieren: WindowsPath vergleicht ohne Gross-/Kleinschreibung
+    # (import_P1 vs. import_error_P1), das aendert sonst die Link-Reihenfolge und damit die EXE (K115).
+    cpp_files = sorted((GH_QUELLE / "cpp").glob("*_P1.CPP"), key=lambda p: p.name)
+    # Reihenfolge wie bisher: erst die 571 Einheiten, dann die fuenf Anker (fehlt einer -> Abbruch,
+    # sonst entstuende still ein anderer Port).
     all_sources = [(p.name[:-7], p) for p in cpp_files]
-    for au, ap in anchor_sources.items():
-        if ap.exists():
-            all_sources.append((au, ap))
+    for au in ANKER:
+        all_sources.append((au, anker_quelle(au)))
 
     for unit, src_path in all_sources:
         lo, hi = bounds.get(unit, (0, 0xFFFFFF))
@@ -1559,13 +1604,48 @@ def main():
         total_removed += rem
         transformed = transform_watcom_constructs(cleaned, unit)
 
-        dst_path = SRC_CPP / f"{unit}_P1.CPP"
-        dst_path.write_text(transformed, encoding="latin1")
+        ausgaben.append((SRC_CPP / f"{unit}_P1.CPP", transformed))
         manifest.append(dict(unit=unit, lo=lo, hi=hi, file=f"{unit}_P1.CPP", oob_removed=rem))
+
+    # 2. Sperre gegen stilles Ueberschreiben (K114, 12.12.2026): Weicht eine vorhandene Datei in
+    #    Port/src/cpp vom neu erzeugten Stand ab, steckt darin eine Hand-Aenderung, die nicht als
+    #    Port/patches/<einheit>.patch erfasst ist. Dann wird nichts geschrieben und abgebrochen.
+    abweichend = [d for d, text in ausgaben
+                  if d.exists() and d.read_bytes() != text.encode("latin1")]
+    if abweichend and not args.erzwingen:
+        print("ABBRUCH: Diese Dateien in Port/src/cpp weichen vom neu erzeugten Stand ab "
+              "(Hand-Aenderung ohne Port/patches/<einheit>.patch oder geaenderte Quelle):")
+        for d in abweichend:
+            print("  " + d.name)
+        print("Nichts wurde geschrieben. Hand-Aenderung als Patch ablegen "
+              "(diff -u <neu erzeugt> <Port/src/cpp/...> > Port/patches/<einheit>.patch) "
+              "oder bewusst mit --erzwingen ueberschreiben (bauen_port.py --quellen-erzwingen).")
+        raise SystemExit(1)
+
+    # 3. Kopiere Original-Header aus Quelle/inc nach Port/src/inc
+    for h in sorted((GH_QUELLE / "inc").iterdir(), key=lambda p: p.name):
+        if h.is_file():
+            shutil.copy2(h, SRC_INC / h.name)
+            shutil.copy2(h, SRC_INC / h.name.upper())
+            shutil.copy2(h, SRC_INC / h.name.lower())
+
+    write_compat_headers()
+
+    # Plattform-Zusatzheader (Linux-Port: io.h, erweitertes watcom_compat.h) ersetzen die erzeugten Fassungen.
+    if (PORT_DIR / "inc_extra").is_dir():
+        for h in sorted((PORT_DIR / "inc_extra").iterdir(), key=lambda p: p.name):
+            if h.is_file():
+                shutil.copy2(h, SRC_INC / h.name)
+
+    # 4. Einheiten schreiben (nur geaenderte Dateien anfassen)
+    for d, text in ausgaben:
+        if not d.exists() or d.read_bytes() != text.encode("latin1"):
+            d.write_text(text, encoding="latin1", newline="\n")
 
     (SRC_DIR / "manifest.json").write_text(
         json.dumps(dict(units=manifest, aliases=unit_aliases), indent=2),
         encoding="utf-8",
+        newline="\n",
     )
     print(f"Prepared {len(manifest)} units in {SRC_CPP} (removed {total_removed} out-of-bounds duplicate functions).")
 

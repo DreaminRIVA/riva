@@ -1,0 +1,14 @@
+--- a/fz_15689d_t3a1_P1.CPP
++++ b/fz_15689d_t3a1_P1.CPP
+@@ -536,8 +536,9 @@
+     d -= (int)p->b;
+     int cnt = d / 28;
+     d = n * 28; // haelt die Registerzuteilung wie im Original
+-    void *np = ((void *(*)(int, int, void *))f_014af0)(d + 4, n, &d_1bc0f0);
+-    np = ((void *(*)(void))f_15ea53)();
++    /* Port: Watcom erhielt n/Deskriptor aus erhaltenen Registern. */
++    void *np = f_014af0(d + 4);
++    np = ((void *(*)(void *, int, void *))f_15ea53)(np, n, &d_1bc0f0);
+     if (p->a != 0) {
+         f_15bdd0(p, (RivaIntVector *)np, p->b, n < cnt ? n : cnt);
+         f_145254(f_145234((int)p->a, (int)&d_1bc0f0));

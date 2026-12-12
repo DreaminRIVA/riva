@@ -1,0 +1,35 @@
+--- a/fz_15689d_t4_P1.CPP
++++ b/fz_15689d_t4_P1.CPP
+@@ -696,7 +696,8 @@
+ #pragma inline_depth(3)
+ struct Rectangle670 {int left,top,right,bottom;Rectangle670(const int &l,const int &t,const int &r,const int &b):left(l),top(t),right(r),bottom(b){}};
+ struct BoundsFrame670 {R32 c,d,a,b;int left,top,right,bottom;};
+-Rectangle670 f_15d90c(int p2)
++/* Port: expliziter Ausgabepuffer wie in hyperhlp; kein GCC-sret. */
++Rectangle670 *f_15d90c(Rectangle670 *out, int p2)
+ {
+ BoundsFrame670 frame;Vec*list=d_1cddbc;
+     int index;int offset;
+@@ -724,7 +725,8 @@
+         offset += 0x20;
+     }
+ 
+-    return Rectangle670(frame.left,frame.top,frame.right,frame.bottom);
++    *out = Rectangle670(frame.left,frame.top,frame.right,frame.bottom);
++    return out;
+ }
+ //@ f_15da8c
+ /* === Beschreibung (Katalog) ===
+@@ -764,7 +766,9 @@
+     Elem670 *d; Elem670 *b; Elem670 *e; Elem670 *c;
+     Elem670 &at(int i) { Elem670 *p = d + i; if (p >= e) { e = p + 1; if (e >= c) f_15c1a0((Vec *)this); } return d[i]; }
+ };
+-PointResult670 f_15dadc(int p2)
+-{
+-    return PointResult670(((Feld670 *)d_1cddbc)->at(p2).f4, ((Feld670 *)d_1cddbc)->at(p2).f8);
++/* Port: Ausgabezeiger ist das erste Argument der bestehenden Aufrufer. */
++PointResult670 *f_15dadc(PointResult670 *out, int p2)
++{
++    *out = PointResult670(((Feld670 *)d_1cddbc)->at(p2).f4, ((Feld670 *)d_1cddbc)->at(p2).f8);
++    return out;
+ }

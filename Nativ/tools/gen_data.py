@@ -264,7 +264,7 @@ def generate_dgroup_asm(exe_path: Path, src_dir: Path, out_asm: Path):
         lines.append(f"    .long {off}, {target_expr}")
 
     out_asm.parent.mkdir(parents=True, exist_ok=True)
-    out_asm.write_text("\n".join(lines) + "\n", encoding="ascii")
+    out_asm.write_text("\n".join(lines) + "\n", encoding="ascii", newline="\n")
     print(
         f"[gen_data] Generated runtime-BSS {out_asm} "
         f"({len(labels_at_offset)} DGROUP labels, {len(dgroup_relocs)} relocations, 0 embedded original bytes)."

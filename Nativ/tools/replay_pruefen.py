@@ -32,7 +32,8 @@ def main():
         if not saves.is_dir() or not any(p.name.upper() == save_name.upper() for p in saves.iterdir()):
             ap.error("Der angeforderte Spielstand fehlt: " + save_name)
     # Nur prüfen: fremde laufende Spiele niemals beenden.
-    ps_bin = shutil.which("powershell.exe") or "/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"
+    ps_bin = shutil.which("powershell.exe") or subprocess.check_output(
+        ["wslpath", "-u", r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"]).decode().strip()
     cmd = "@(Get-Process -ErrorAction SilentlyContinue | Where-Object {$_.ProcessName -match '^RIVA_PORT'}).Count"
     count = subprocess.check_output([ps_bin, "-NoProfile", "-NonInteractive", "-Command", cmd],
                                     stdin=subprocess.DEVNULL, timeout=20).decode().strip()

@@ -3,12 +3,12 @@
 param(
     [Parameter(Mandatory = $true)][string]$CmdFile,
     [string]$WorkDir = "C:\Windows\Temp\riva_port_build",
-    [int]$Seconds = 180
+    [int]$Seconds = 180,
+    [string]$MinGW = "C:\Program Files (x86)\Embarcadero\Dev-Cpp\TDM-GCC-64\bin"
 )
 $ErrorActionPreference = "Stop"
 $cmd = [System.IO.File]::ReadAllText($CmdFile).Trim()
-$mingw = "C:\Program Files (x86)\Embarcadero\Dev-Cpp\TDM-GCC-64\bin"
-$env:PATH = $mingw + ";" + $env:PATH
+$env:PATH = $MinGW + ";" + $env:PATH
 $si = New-Object System.Diagnostics.ProcessStartInfo
 $si.FileName = "cmd.exe"
 $si.Arguments = "/d /s /c " + $cmd

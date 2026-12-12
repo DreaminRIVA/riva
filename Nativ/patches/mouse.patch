@@ -1,0 +1,11 @@
+--- mouse_P1.CPP
++++ mouse_P1.CPP
+@@ -603,7 +603,7 @@
+  === Ende Beschreibung === */
+ void f_0d3570(short *p1)
+ {
+-    if (d_1bf4ef != 1)
++    if (d_1bf4ef != 1 && p1)
+         ((RivaRasterImage*)(d_1bf53c))->f_0faec0((void *)( d_1a34e0), ((volatile short *)p1)[0], p1[1], ((short *)p1)[2], ((short *)p1)[3]);
+ }
+ //@ f_0d35b0

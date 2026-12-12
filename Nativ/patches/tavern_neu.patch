@@ -1,0 +1,24 @@
+--- a/tavern_neu_P1.CPP
++++ b/tavern_neu_P1.CPP
+@@ -17,19 +17,8 @@
+ extern const char d_1a7ed8[];
+ #define tavern_file d_1a7ed8
+ 
+-static const short chance[11][3] = {                     // 0x1A7EF6  [Wurf W10][Typ - 10], Zeile 0 unbenutzt
+-    {   0,   0,   0 },
+-    {  70,   0,  25 },
+-    {   0,   0, 100 },
+-    {  30,   0,  60 },
+-    {  50,  20,  25 },
+-    {  20,  60,  15 },
+-    {  30,  70,   0 },
+-    {  30,  40,  25 },
+-    {  50,   0,  40 },
+-    {   0, 100,   0 },
+-    {   0,   0, 100 }
+-};
++extern const short d_1a7ef6[11][3];                      // 0x1A7EF6  [Wurf W10][Typ - 10], Zeile 0 unbenutzt
++#define chance d_1a7ef6
+ 
+ short f_1457e0(short n);                                 // Zufallszahl 1..n
+ struct Game;

@@ -1,0 +1,32 @@
+--- a/hyperhlp_t2_P1.CPP
++++ b/hyperhlp_t2_P1.CPP
+@@ -505,7 +505,8 @@
+  *   aus der aktiven Schriftart (d_1bde3c oder d_1bde40) neu aufgebaut.
+  === Ende Beschreibung === */
+ struct TextSize670 {int w,h;TextSize670(int width,int height){w=width;h=height;}};
+-TextSize670 f_09e220(unsigned char *s, int n, char *font)
++/* Port: alle Layout-Aufrufer uebergeben den Ausgabepuffer explizit. */
++TextSize670 *f_09e220(TextSize670 *out, unsigned char *s, int n, char *font)
+ {
+   int w;
+   if (*(int *)&d_1bdfb0 != 0) {
+@@ -522,7 +523,8 @@
+         p++;
+       } while (i < n);
+     }
+-    return TextSize670(w, 1);
++    *out = TextSize670(w, 1);
++    return out;
+   } else {
+     int h = d_1bde50 + (font[4] != (char)0);
+     unsigned char *p = s;
+@@ -537,7 +539,8 @@
+       }
+     }
+     { unsigned char *q; int k; k = 0; if (k < n) { q = p; do { w += d_1bdd14[*q]; q++; k++; } while (k < n); } }
+-    return TextSize670(w, h);
++    *out = TextSize670(w, h);
++    return out;
+   }
+ }
+ //@ f_09e330
