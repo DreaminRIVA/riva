@@ -30,6 +30,8 @@
 #include <strings.h>
 #include <pthread.h>
 #include <time.h>
+#include <errno.h>
+#include <limits.h>
 #define MKDIR(p) mkdir(p, 0755)
 #define DSA_SEP_CHR '/'
 #define DSA_SEP_STR "/"
@@ -801,6 +803,27 @@ const char *dsa_platform_resolve_existing_ci(const char *in_path, char *out_buf,
 #endif
 }
 
+#ifndef _WIN32
+/* K116 (12.12.2026): Startet das Startskript das Programm ueber den mitgelieferten Lader
+   (lib/glibc/ld-linux.so.2 bin/RIVA_PORT_...), zeigt /proc/self/exe auf den Lader. Dann gilt der
+   Programmpfad, den der Lader als argv[0] setzt. */
+static ssize_t riva_programmpfad_linux(char *buf, size_t size) {
+    ssize_t len = readlink("/proc/self/exe", buf, size - 1);
+    if (len <= 0) return len;
+    buf[len] = '\0';
+    const char *name = strrchr(buf, '/');
+    name = name ? name + 1 : buf;
+    if (strncmp(name, "ld-linux", 8) == 0 && program_invocation_name && program_invocation_name[0]) {
+        char echt[PATH_MAX];
+        if (realpath(program_invocation_name, echt) && strlen(echt) < size) {
+            strcpy(buf, echt);
+            return (ssize_t)strlen(buf);
+        }
+    }
+    return len;
+}
+#endif
+
 static void init_exe_dir_once(void) {
     if (g_exe_dir[0]) return;
 #ifdef _WIN32
@@ -819,7 +842,7 @@ static void init_exe_dir_once(void) {
     }
 #else
     char mod_path[512] = "";
-    ssize_t len = readlink("/proc/self/exe", mod_path, sizeof(mod_path) - 1);
+    ssize_t len = riva_programmpfad_linux(mod_path, sizeof(mod_path));
     if (len > 0) {
         mod_path[len] = '\0';
         char *last_sep = strrchr(mod_path, '/');

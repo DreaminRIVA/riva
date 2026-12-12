@@ -1,0 +1,168 @@
+# Etappe 2b — Alle 2D-Systeme + Charaktergenerator (mit Umlauten) + Speichern/Laden
+# Start mit Argument START (lädt GAMES\START.GAM direkt im Traviatempel)
+WAIT 3200
+SHOT shot_2b_01_schwierigkeitsgrad.bmp
+
+# 1. Schwierigkeitsgrad "Anfänger" bestätigen -> Hauptansicht Traviatempel
+CLICK 240 100 80
+WAIT 800
+SHOT shot_2b_02_tempel.bmp
+
+# 2. Tempelspende-Dialog öffnen (Icon 4: 253, 95 -> f_124810) & schließen
+CLICK 253 95 80
+WAIT 800
+SHOT shot_2b_03_priester.bmp
+KEY Escape 60
+WAIT 700
+
+# 3. Helden-Optionen öffnen (Icon 2: 280, 70 -> f_03f4d0)
+CLICK 280 70 80
+WAIT 900
+SHOT shot_2b_04_helden_optionen.bmp
+
+# 4. Charaktergenerator starten (Icon 4: 253, 95 -> 0xa3 -> f_093bb0)
+CLICK 253 95 80
+WAIT 1200
+SHOT shot_2b_05_chargen_start.bmp
+
+# Im Charaktergenerator: "Typus frei wählen" (Enter) -> "Ja" (Enter) -> "Gaukler" (Enter) generieren & mit Escape beenden
+KEY Enter 60
+WAIT 600
+KEY Enter 60
+WAIT 600
+KEY Enter 60
+WAIT 1000
+SHOT shot_2b_06_chargen_menu.bmp
+KEY Escape 60
+WAIT 600
+SHOT shot_2b_07_chargen_exit_prompt.bmp
+KEY Enter 60
+WAIT 700
+
+# Helden-Optionen verlassen (Icon 5: 280, 95)
+CLICK 280 95 80
+WAIT 700
+
+# 5. Tempel verlassen. Elaja mit Gesprächsende (270,182) schliessen, dann die Stadt.
+CLICK 305 95 80
+WAIT 1500
+KEY Escape 60
+WAIT 800
+CLICK 280 190 80
+WAIT 800
+CLICK 100 100 80
+WAIT 1200
+CLICK 270 182 80
+WAIT 900
+KEY Enter 60
+WAIT 800
+CLICK 270 182 80
+WAIT 900
+KEY Enter 60
+WAIT 800
+SHOT shot_2b_08_stadt3d.bmp
+
+# 6. Heldenbogen & Inventar öffnen (Doppelklick auf Held 1 Porträt: 24, 175)
+DCLICK 24 175 80
+WAIT 900
+SHOT shot_2b_09_heldenbogen_inventar.bmp
+
+# Im Heldenbogen auf Held 2 umschalten (67, 175) und Talentwerte-Reiter (280, 70) öffnen
+CLICK 67 175 80
+WAIT 600
+SHOT shot_2b_10_heldenbogen_held2.bmp
+CLICK 280 70 80
+WAIT 600
+SHOT shot_2b_11_heldenbogen_talente.bmp
+
+# Heldenbogen schließen (Escape)
+KEY Escape 60
+WAIT 700
+
+# 7. Automap in der 3D-Stadt (F6 = 0x4000 -> f_120c60 -> f_11f920)
+KEY F6 60
+WAIT 900
+SHOT shot_2b_12_automap.bmp
+KEY Escape 60
+WAIT 600
+
+# 8. Tagebuch (F9 = 0x4300 -> 0xe4 -> f_092b90). F5 ist im Kampf das andere Menü.
+KEY F9 60
+WAIT 900
+SHOT shot_2b_13_tagebuch.bmp
+KEY Escape 60
+WAIT 600
+
+# 9. Krämerladen / Händler betreten (LOC 9 -> f_109290)
+LOC 9
+WAIT 1000
+SHOT shot_2b_14_haendler.bmp
+# Waren kaufen (Icon 2: 280, 70 -> BUY)
+CLICK 280 70 80
+WAIT 900
+SHOT shot_2b_15_haendler_waren.bmp
+CLICK 40 55 80
+WAIT 400
+CLICK 270 36 80
+WAIT 800
+SHOT shot_2b_15b_gekauft.bmp
+# Warenpool schließen (Escape -> 0x86 -> 0x80)
+KEY Escape 60
+WAIT 700
+# Händler verlassen (Escape -> 0x83 -> 0x80)
+KEY Escape 60
+WAIT 800
+
+# 10. Taverne betreten (LOC 10 -> f_11ed00) & mit Escape verlassen
+LOC 10
+WAIT 1000
+SHOT shot_2b_16_taverne.bmp
+KEY Escape 60
+WAIT 800
+
+# 11. Herberge betreten (LOC 13 -> f_0a5730) & mit Escape verlassen
+LOC 13
+WAIT 1000
+SHOT shot_2b_17_herberge.bmp
+KEY Escape 60
+WAIT 800
+
+# 11b. Heiler (f_09b980, Kennung 18) und Schmied (f_10af60, Kennung 19)
+LOC 18
+WAIT 1200
+SHOT shot_2b_21_heiler.bmp
+KEY Escape 60
+WAIT 700
+LOC 19
+WAIT 1200
+SHOT shot_2b_22_schmied.bmp
+KEY Escape 60
+WAIT 700
+
+# 11c. Optionen (F3 = 0x3d00 -> f_0d5a90)
+KEY F3 60
+WAIT 900
+SHOT shot_2b_23_optionen.bmp
+KEY Escape 60
+WAIT 600
+
+# 12. Disketten-Optionen / Speichern-Menü in der 3D-Stadt öffnen (Icon 4: 253, 95 -> f_05b860)
+CLICK 253 95 80
+WAIT 900
+SHOT shot_2b_18_speichermenue.bmp
+# Neuen Spielstand anlegen (Insert-Taste -> Texteingabe "TEST2B")
+# Der Namensdialog braucht nach Insert erst seinen eigenen Tastatur-Flush, sonst bleibt "2______" stehen.
+KEY Insert 60
+WAIT 1500
+TEXT TEST2B
+WAIT 600
+SHOT shot_2b_19_name_eingegeben.bmp
+KEY Enter 60
+WAIT 800
+SHOT shot_2b_20_ueberschreiben.bmp
+KEY Enter 60
+WAIT 1500
+SHOT shot_2b_24_gespeichert.bmp
+KEY Escape 60
+WAIT 600
+QUIT

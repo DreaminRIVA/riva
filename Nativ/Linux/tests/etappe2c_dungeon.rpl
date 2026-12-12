@@ -1,0 +1,93 @@
+# Etappe 2c — Dungeons, Fallen/Truhen/Türen, Zaubern außerhalb des Kampfes & Rasten
+# Start mit Argument START (lädt GAMES\START.GAM direkt im Traviatempel)
+WAIT 3200
+KEY Enter 60
+WAIT 800
+
+# 1. Tempel verlassen. Beim ersten Mal kommt Elaja Karbeck, dann erst die Stadt.
+CLICK 305 95 80
+WAIT 1500
+KEY Escape 60
+WAIT 800
+CLICK 280 190 80
+WAIT 800
+CLICK 100 100 80
+WAIT 1200
+CLICK 270 182 80
+WAIT 900
+KEY Enter 60
+WAIT 800
+CLICK 270 182 80
+WAIT 900
+KEY Enter 60
+WAIT 800
+
+# 2. Gegenstand benutzen (Icon 4: 253, 95 -> f_041220)
+CLICK 253 95 80
+WAIT 800
+SHOT shot_2c_09_use_item.bmp
+KEY Escape 60
+WAIT 600
+
+# 3. Kanalisation, Abschnitt 1 (dodungeo Ort 1, riva_t1 f_0dd7f0 Zelle 0x1654).
+# Karte 26 ist die Markthalle (f_0bb020), nicht die Kanalisation.
+MAP 1 5716
+WAIT 2000
+SHOT shot_2c_10_dungeon_sewers.bmp
+
+# 4. Bewegung und Drehung im 3D-Dungeon + Automap im Dungeon (Icon 1: 253, 70 -> f_11f920)
+WALK3D 1500 18 0 0
+WALK3D 900 0 0 16
+SHOT shot_2c_11_dungeon_walk.bmp
+CLICK 253 70 80
+WAIT 900
+SHOT shot_2c_12_dungeon_automap.bmp
+KEY Escape 60
+WAIT 600
+
+# 5. Zaubern im Dungeon (Icon 2: 280, 70 -> f_10cb70 Heldenwahl -> Zauberwahl)
+CLICK 280 70 80
+WAIT 800
+SHOT shot_2c_13_spell_select_caster.bmp
+KEY Escape 60
+WAIT 600
+
+# 6. Dungeon-Interaktionen: Nische/Falle (TRIGGER 140 = 0x8c), Schatztruhe (LOC 17), Tür/Gitter (LOC 102)
+TRIGGER 140
+WAIT 800
+SHOT shot_2c_14_dungeon_niche_event.bmp
+KEY Enter 60
+WAIT 600
+KEY Escape 60
+WAIT 500
+
+LOC 17
+WAIT 900
+SHOT shot_2c_15_dungeon_chest.bmp
+KEY Escape 60
+WAIT 600
+
+LOC 102
+WAIT 900
+SHOT shot_2c_16_dungeon_door.bmp
+CLICK 305 95 80
+WAIT 600
+KEY Escape 60
+WAIT 600
+
+# 7. Rasten / Lager aufschlagen (Icon 3: 305, 70 -> f_041530 / f_04e350)
+CLICK 305 70 80
+WAIT 900
+SHOT shot_2c_17_camp_rest.bmp
+# Wachen einteilen (Icon 1: 253, 70) -> Zurück -> Rasten verlassen (Icon 5: 280, 95 / Escape)
+CLICK 253 70 80
+WAIT 700
+SHOT shot_2c_18_camp_guards.bmp
+KEY Escape 60
+WAIT 600
+CLICK 280 95 80
+WAIT 600
+KEY Escape 60
+WAIT 600
+SHOT shot_2c_19_dungeon_after_camp.bmp
+QUIT

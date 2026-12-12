@@ -3750,6 +3750,26 @@ static void riva_init_dos_zero_page(void) {
 
 extern "C" unsigned char riva_dgroup_base[];
 static char g_exe_dir_path[MAX_PATH];
+#ifndef _WIN32
+/* K116 (12.12.2026): Startet das Startskript das Programm ueber den mitgelieferten Lader
+   (lib/glibc/ld-linux.so.2 bin/RIVA_PORT_...), zeigt /proc/self/exe auf den Lader. Dann gilt der
+   Programmpfad, den der Lader als argv[0] setzt. */
+static ssize_t riva_programmpfad_linux(char *buf, size_t size) {
+    ssize_t len = readlink("/proc/self/exe", buf, size - 1);
+    if (len <= 0) return len;
+    buf[len] = '\0';
+    const char *name = strrchr(buf, '/');
+    name = name ? name + 1 : buf;
+    if (strncmp(name, "ld-linux", 8) == 0 && program_invocation_name && program_invocation_name[0]) {
+        char echt[PATH_MAX];
+        if (realpath(program_invocation_name, echt) && strlen(echt) < size) {
+            strcpy(buf, echt);
+            return (ssize_t)strlen(buf);
+        }
+    }
+    return len;
+}
+#endif
 static char g_exe_absturz_log_path[MAX_PATH];
 static char g_exe_stubs_log_path[MAX_PATH];
 static char g_exe_zeiten_log_path[MAX_PATH];
@@ -4526,7 +4546,7 @@ int main(int argc, char **argv) {
 #ifdef _WIN32
     DWORD mod_len = GetModuleFileNameA(NULL, g_exe_dir_path, MAX_PATH - 32);
 #else
-    ssize_t mod_len_s = readlink("/proc/self/exe", g_exe_dir_path, MAX_PATH - 33);
+    ssize_t mod_len_s = riva_programmpfad_linux(g_exe_dir_path, MAX_PATH - 32);
     DWORD mod_len = (mod_len_s > 0) ? (DWORD)mod_len_s : 0;
     if (mod_len > 0) g_exe_dir_path[mod_len] = '\0';
 #endif

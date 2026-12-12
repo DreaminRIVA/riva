@@ -1,6 +1,17 @@
 ===========================================================================
 Das Schwarze Auge: Schatten ueber Riva — Nativer Linux-Port (x86 / 32-Bit ELF)
+Version 1.0.1 (12.12.2026)
 ===========================================================================
+
+NEU IN 1.0.1
+------------
+- Laeuft jetzt auf jedem x86_64-Linux ohne zusaetzliche Pakete: Alle
+  benoetigten Bibliotheken liegen unter lib/ bei (SDL2, X11, Wayland,
+  PulseAudio, ALSA usw.), dazu eine eigene 32-Bit-C-Bibliothek (lib/glibc/).
+  Version 1.0 verlangte rund 20 installierte 32-Bit-Pakete und startete
+  ohne sie nicht.
+- Frisch und einheitlich aus dem veroeffentlichten Quelltext gebaut
+  (Repo riva, Ordner Nativ/Linux, Anleitung BAUEN.md).
 
 1. VORAUSSETZUNGEN
 ------------------
@@ -11,8 +22,16 @@ Das Schwarze Auge: Schatten ueber Riva — Nativer Linux-Port (x86 / 32-Bit ELF)
   Die 360.448 Bytes des Datensegments (DGROUP) werden beim Spielstart zur
   Laufzeit direkt aus der RIVA.EXE des Spielers geladen; das Linux-Paket
   enthaelt 0 Bytes aus dem Originalspiel.
-- Linux x86_64 (mit 32-Bit-Laufzeitbibliotheken libc6:i386 / libstdc++6:i386;
-  libSDL2-2.0.so.0 liegt bereits unter lib/ bei) sowie Python 3 (optional python3-tk fuer das grafische Probenlog-Fenster).
+- Linux x86_64 (oder x86) mit X11 oder Wayland (XWayland) und PulseAudio
+  bzw. PipeWire. Es muessen KEINE 32-Bit-Pakete installiert werden: Die
+  Startskripte starten das Spiel ueber den mitgelieferten Lader
+  lib/glibc/ld-linux.so.2.
+- Wer die 32-Bit-C-Bibliothek des Systems verwenden moechte (Paket
+  libc6-i386 bzw. libc6:i386, glibc.i686, lib32-glibc; mindestens glibc
+  2.38): RIVA_SYSTEM_GLIBC=1 setzen oder bin/RIVA_PORT_* direkt starten.
+- Python 3 nur fuer das Probenlog-Fenster (optional python3-tk).
+- Liste und Lizenzen der mitgelieferten Bibliotheken: lib/BIBLIOTHEKEN.txt
+  und lib/lizenzen/.
 
 2. SPIELPFAD
 ------------

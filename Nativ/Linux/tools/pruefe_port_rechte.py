@@ -68,7 +68,9 @@ def main() -> int:
         files_to_check.append(p)
 
     for p in sorted((PORT_DIR / "release").rglob("*")):
-        if p.is_symlink() or "libSDL2" in p.name:
+        # K116: release/lib/ enthaelt nur fremde Bibliotheken (SDL2, X11, glibc ...); deren Pruefung (nicht-triviale
+        # Fenster) macht tools/pruefe_linux_paket.py rechte
+        if p.is_symlink() or "libSDL2" in p.name or "lib" in p.relative_to(PORT_DIR / "release").parts[:1]:
             continue
         if p.is_file() and p.name.upper() not in [n.upper() for n in exe_names] and p not in files_to_check:
             files_to_check.append(p)

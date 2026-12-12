@@ -1,0 +1,57 @@
+# Etappe 3 — Ton (HMI SOS Digital-Effekte, Ogg-Vorbis CD-Musik Track02..13, Sprachausgabe, Lautstärke/Stummschaltung)
+# Start mit Argument START (lädt GAMES\START.GAM direkt im Traviatempel)
+WAIT 3200
+CLICK 240 100 80
+WAIT 800
+SHOT shot_3_01_temple_music_track05.bmp
+
+# Tempel verlassen (löst SPEX.ALF-Sprachporträt f_10b890(9) aus), Elaja mit Gesprächsende schliessen, dann laufen
+CLICK 305 95 80
+WAIT 1500
+KEY Escape 60
+WAIT 800
+CLICK 280 190 80
+WAIT 800
+CLICK 100 100 80
+WAIT 1200
+CLICK 270 182 80
+WAIT 900
+KEY Enter 60
+WAIT 800
+CLICK 270 182 80
+WAIT 900
+KEY Enter 60
+WAIT 800
+SHOT shot_3_02_city_sfx_and_music.bmp
+WALK3D 1500 16 0 0
+WAIT 1700
+
+# 2. Optionsmenü (Taste F3 -> f_0d8520): Musik- und Effekt-Lautstärke regeln & digitalen HMI-SOS-Testklang (0x180002) auslösen
+KEY F3 80
+WAIT 800
+SHOT shot_3_03_options_audio_menu.bmp
+CLICK 258 76 80
+WAIT 700
+SHOT shot_3_04_options_volume.bmp
+CLICK 298 76 80
+WAIT 700
+KEY Escape 80
+WAIT 600
+
+# 3. Taverne um 18:00 Uhr betreten (LOC 10 -> Tavernenmusik Track13.ogg) & verlassen (Icon 4: 258, 95)
+TEST_TIME 18 0
+WAIT 300
+LOC 10
+WAIT 1200
+SHOT shot_3_05_tavern_audio.bmp
+CLICK 258 95 80
+WAIT 1000
+
+# 4. Sprachausgabe + Porträt aus DATA\SPEX.ALF (f_10b890(9))
+SPEECH 9
+WAIT 600
+SHOT shot_3_06_speech_audio_stream.bmp
+KEY Escape 60
+WAIT 600
+QUIT
+

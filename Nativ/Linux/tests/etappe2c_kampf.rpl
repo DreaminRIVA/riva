@@ -1,0 +1,83 @@
+# Etappe 2c — Taktischer Rundenkampf (Isometrie, Kampfmenü, Quickinfo, Zauber/Angriff/Autokampf, Beute)
+# Start mit Argument START (lädt GAMES\START.GAM direkt im Traviatempel)
+WAIT 3200
+KEY Enter 60
+WAIT 800
+
+# 1. Tempel verlassen. Beim ersten Mal kommt Elaja Karbeck, dann erst die Stadt.
+CLICK 305 95 80
+WAIT 1500
+KEY Escape 60
+WAIT 800
+CLICK 280 190 80
+WAIT 800
+CLICK 100 100 80
+WAIT 1200
+CLICK 270 182 80
+WAIT 900
+KEY Enter 60
+WAIT 800
+CLICK 270 182 80
+WAIT 900
+KEY Enter 60
+WAIT 800
+
+# 2. Rundenkampf starten (Kampf 136 = Kanalisations-Begegnung)
+FIGHT 136
+WAIT 2000
+SHOT shot_2c_01_combat_grid.bmp
+
+# 3. Im Kampfmenü Punkt 5 (Info/Taktik) -> Punkt 1 (Quickinfo / Charakterstatus f_083680) öffnen
+KEY Down 40
+WAIT 120
+KEY Down 40
+WAIT 120
+KEY Down 40
+WAIT 120
+KEY Down 40
+WAIT 120
+KEY Enter 60
+WAIT 500
+SHOT shot_2c_02_combat_tactics_menu.bmp
+KEY Enter 60
+WAIT 700
+SHOT shot_2c_03_combat_quickinfo.bmp
+KEY Enter 60
+WAIT 600
+
+# 4. Im nächsten Kampfmenü Punkt 7 (Computerkampf) -> Punkt 2 (Alle Helden mit Grafik) wählen
+KEY Down 40
+WAIT 100
+KEY Down 40
+WAIT 100
+KEY Down 40
+WAIT 100
+KEY Down 40
+WAIT 100
+KEY Down 40
+WAIT 100
+KEY Down 40
+WAIT 100
+KEY Enter 60
+WAIT 500
+SHOT shot_2c_04_combat_autocomp_menu.bmp
+KEY Down 40
+WAIT 150
+KEY Enter 60
+WAIT 500
+KEY Enter 60
+WAIT 1500
+SHOT shot_2c_05_combat_action1.bmp
+WAIT 2000
+SHOT shot_2c_06_combat_action2.bmp
+WAIT 2500
+SHOT shot_2c_07_combat_action3.bmp
+WAIT 2500
+KEY Enter 60
+WAIT 1000
+KEY Escape 60
+WAIT 800
+KEY Enter 60
+WAIT 800
+SHOT shot_2c_08_combat_after.bmp
+QUIT

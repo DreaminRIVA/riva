@@ -1,0 +1,59 @@
+# Etappe 2d — Videos & Animationen (RAD Smacker SMK2, SACC-Sequenzen SEQS.ALF, Sprachporträts SPEX.ALF, Abspann)
+# Hinweis: Ohne RIVA_SKIP_INTRO starten, damit H_FANPRO.SMK, H_ATTIC.SMK, H_VERT.SMK und SEQS.ALF laufen!
+WAIT 1200
+SHOT shot_2d_01_smk_logo.bmp
+WAIT 2500
+SHOT shot_2d_02_sacc_intro.bmp
+KEY Escape 60
+WAIT 1200
+SHOT shot_2d_03_main_menu_anim.bmp
+
+# Neues Spiel starten ("Ein Abenteuer beginnen") + Schwierigkeitsgrad bestätigen
+KEY Enter 60
+WAIT 1800
+KEY Enter 60
+WAIT 1000
+SHOT shot_2d_04_temple_anim.bmp
+
+# Tempel verlassen. Beim ersten Mal kommt Elaja Karbeck, dann erst die Stadt.
+CLICK 305 95 80
+WAIT 1500
+KEY Escape 60
+WAIT 800
+CLICK 280 190 80
+WAIT 800
+CLICK 100 100 80
+WAIT 1200
+CLICK 270 182 80
+WAIT 900
+KEY Enter 60
+WAIT 800
+CLICK 270 182 80
+WAIT 900
+KEY Enter 60
+WAIT 800
+
+# SACC-Sprachporträts + Lippensynchronisation aus DATA\SPEX.ALF abspielen (f_10b890)
+SPEECH 1
+WAIT 1000
+SHOT shot_2d_05_speech_portrait_1.bmp
+KEY Escape 60
+WAIT 600
+
+SPEECH 2
+WAIT 1000
+SHOT shot_2d_06_speech_portrait_2.bmp
+KEY Escape 60
+WAIT 600
+
+# Abspann-Sequenz (ENDGAME -> f_0f2720(16) SACC-Outro + Credits + Ruhmeshalle)
+ENDGAME
+WAIT 1800
+SHOT shot_2d_07_outro_cutscene.bmp
+WAIT 2000
+SHOT shot_2d_08_outro_credits.bmp
+KEY Escape 60
+WAIT 1000
+KEY Escape 60
+WAIT 800
+QUIT

@@ -1,0 +1,23 @@
+# Etappe 2b — Spielstand laden (TEST2B.GAM) & 1 Minute Stadtlauf-Kurztest
+WAIT 3200
+SHOT shot_2b_21_loaded_city.bmp
+
+# Charakterbogen öffnen zur Kontrolle des geladenen Zustands
+DCLICK 24 175 80
+WAIT 800
+SHOT shot_2b_22_loaded_charsheet.bmp
+KEY Escape 60
+WAIT 600
+
+# Stadtlauf-Kurztest (verschiedene Gassen und Drehungen)
+WALK3D 2500 20 0 0
+SHOT shot_2b_23_walk_north.bmp
+WALK3D 1200 0 0 18
+WALK3D 2500 20 0 0
+SHOT shot_2b_24_walk_east.bmp
+WALK3D 1200 0 0 -18
+WALK3D 2500 20 0 0
+SHOT shot_2b_25_walk_south.bmp
+WALK3D 1500 -16 0 0
+WAIT 400
+QUIT

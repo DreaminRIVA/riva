@@ -102,6 +102,58 @@ def mark_elf_padding_nop(elf_path: Path) -> None:
     elf_path.write_bytes(data)
 
 
+def rpath_link_ordner(cxx: str) -> list[str]:
+    """K116: Ordner fuer -rpath-link: RIVA_RPATH_LINK (durch ':' getrennt) und der Ordner von libSDL2.so
+    samt Unterordner pulseaudio, wie ihn der Compiler selbst findet."""
+    ordner = [d for d in os.environ.get("RIVA_RPATH_LINK", "").split(":") if d]
+    env = os.environ.copy()
+    env["PATH"] = f"{Path.home() / '.local' / 'bin'}:{env.get('PATH', '')}"
+    try:
+        pfad = subprocess.run(["bash", "-c", f"{cxx} -m32 -print-file-name=libSDL2.so"], env=env,
+                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=60).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        pfad = ""
+    if pfad and os.path.isabs(pfad) and os.path.exists(pfad):
+        d = os.path.dirname(os.path.realpath(pfad))
+        for kandidat in (os.path.dirname(os.path.abspath(pfad)), d, os.path.join(d, "pulseaudio"),
+                         os.path.join(os.path.dirname(d), "pulseaudio")):
+            if os.path.isdir(kandidat) and kandidat not in ordner:
+                ordner.append(kandidat)
+    return ordner
+
+
+def pruefe_elf_pfade(elf_path: Path) -> None:
+    """K116: Bricht ab, wenn Lader (PT_INTERP) oder RPATH/RUNPATH auf Bau-Pfade zeigen (/tmp, /home, /mnt)
+    oder der Lader nicht /lib/ld-linux.so.2 ist. Das Paket 1.0 hatte den Lader einer ausgepackten Toolchain unter /tmp."""
+    data = elf_path.read_bytes()
+    e_phoff = struct.unpack_from("<I", data, 28)[0]
+    e_phentsize, e_phnum = struct.unpack_from("<HH", data, 42)
+    interp = ""
+    dyn_off = dyn_size = 0
+    loads = []
+    for i in range(e_phnum):
+        p_type, p_offset, p_vaddr, _, p_filesz = struct.unpack_from("<IIIII", data, e_phoff + i * e_phentsize)
+        if p_type == 3:
+            interp = data[p_offset:p_offset + p_filesz].split(b"\0")[0].decode("latin-1")
+        elif p_type == 2:
+            dyn_off, dyn_size = p_offset, p_filesz
+        elif p_type == 1:
+            loads.append((p_vaddr, p_offset, p_filesz))
+    entries = [struct.unpack_from("<iI", data, dyn_off + k) for k in range(0, dyn_size, 8)]
+    strtab_va = next((v for t, v in entries if t == 5), 0)
+    strtab_off = next((off + strtab_va - va for va, off, sz in loads if va <= strtab_va < va + sz), 0)
+    paths = [data[strtab_off + v:].split(b"\0")[0].decode("latin-1") for t, v in entries if t in (15, 29)]
+    fehler = []
+    if interp != "/lib/ld-linux.so.2":
+        fehler.append("Lader " + interp)
+    for pfad in paths:
+        for teil in pfad.split(":"):
+            if not teil.startswith("$ORIGIN"):
+                fehler.append("RPATH-Eintrag " + teil)
+    if fehler:
+        raise SystemExit(f"ABBRUCH: {elf_path.name} enthaelt Bau-Pfade: " + ", ".join(fehler))
+
+
 def main() -> int:
     global WIN_BUILD_DIR
 
@@ -412,14 +464,29 @@ def main() -> int:
         if f_id == "0":
             (WIN_BUILD_DIR / "objs.rsp").write_text("\n".join(rsp_items) + "\n", encoding="utf-8")
         if is_linux:
-            rpath_flag = "-Wl,--disable-new-dtags -Wl,-rpath,'$ORIGIN/../lib:$ORIGIN/lib:/tmp/linux_tc/usr/lib32:/tmp/linux_tc/usr/lib/i386-linux-gnu:/tmp/linux_tc/usr/lib/i386-linux-gnu/pulseaudio:/tmp/linux_tc/lib/i386-linux-gnu'"
-            run_cmd(
-                f"{cxx} -m32 -mabi=sysv -no-pie -Wl,--strip-debug -Wl,--allow-multiple-definition {rpath_flag} "
-                f"-o {exe_name} @{rsp_file} -lSDL2 -lpthread -ldl -lm"
-            )
+            # K116 (12.12.2026): Programme muessen auf jedem x86-Linux mit 32-Bit-glibc laufen, ohne Bau-Toolchain.
+            # - Lader fest /lib/ld-linux.so.2 (Standardort von libc6-i386 / libc6:i386 / glibc.i686 / lib32-glibc)
+            # - RPATH nur $ORIGIN/../lib und $ORIGIN/lib (mitgeliefertes libSDL2 im Paketordner lib/)
+            # - libstdc++/libgcc dynamisch und im Paket (lib/) mitgeliefert. Statisch gelinkt brachte libstdc++ einen
+            #   67-Byte-Nulllauf in .data.rel.ro mit, der die strenge 64-Byte-Pruefung gegen RIVA.EXE verletzt.
+            # Die Schalter stehen in einer Antwortdatei: Ein Compiler-Wrapper, der bei "-m32" auf der Befehlszeile
+            # eigene rpath-/Lader-Pfade anhaengt (Userspace-Toolchain, siehe BAUEN.md), sieht sie so nicht.
+            link_flags = [
+                "-m32", "-mabi=sysv", "-no-pie",
+                "-Wl,--strip-debug", "-Wl,--allow-multiple-definition",
+                "-Wl,--dynamic-linker=/lib/ld-linux.so.2",
+                "-Wl,--disable-new-dtags", "-Wl,-rpath,$ORIGIN/../lib:$ORIGIN/lib",
+            ]
+            # Nur fuer den Linker (landet nicht im Programm): Ordner, in denen ld die Abhaengigkeiten von
+            # libSDL2 findet. Bei einer System-Toolchain unnoetig, bei einer ausgepackten noetig.
+            for lib_dir in rpath_link_ordner(cxx):
+                link_flags.append("-Wl,-rpath-link," + lib_dir)
+            (WIN_BUILD_DIR / "link_linux.rsp").write_text("\n".join(link_flags) + "\n", encoding="utf-8")
+            run_cmd(f"{cxx} @link_linux.rsp -o {exe_name} @{rsp_file} -lSDL2 -lpthread -ldl -lm")
             built_exe = WIN_BUILD_DIR / exe_name
             mark_elf_padding_nop(built_exe)
             os.chmod(built_exe, 0o755)
+            pruefe_elf_pfade(built_exe)
         else:
             run_cmd(f"g++.exe -m32 -mabi=sysv -mwindows -Wl,--strip-debug -Wl,--allow-multiple-definition -o {exe_name} @{rsp_file} -lgdi32 -luser32 -lwinmm")
             built_exe = WIN_BUILD_DIR / exe_name

@@ -178,22 +178,21 @@ if [[ "$PROBENLOG" == "1" ]]; then
     fi
 fi
 
-# Falls Userspace-Toolchain unter ~/.cache/linux_tc vorhanden ist, Bibliotheken einbinden
-if [[ -d "$HOME/.cache/linux_tc/usr/lib/i386-linux-gnu" ]]; then
-    [[ -e /tmp/linux_tc ]] || ln -sfn "$HOME/.cache/linux_tc" /tmp/linux_tc 2>/dev/null || true
-    export LD_LIBRARY_PATH="$HOME/.cache/linux_tc/usr/lib32:$HOME/.cache/linux_tc/usr/lib/i386-linux-gnu:$HOME/.cache/linux_tc/usr/lib/i386-linux-gnu/pulseaudio:${LD_LIBRARY_PATH:-}"
-fi
-if [[ -d "$SCRIPT_DIR/lib" ]]; then
-    export LD_LIBRARY_PATH="$SCRIPT_DIR/lib:${LD_LIBRARY_PATH:-}"
-fi
+# 6. Starten (K116, Paket 1.0.1)
+#    Standard: ueber den mitgelieferten Lader lib/glibc/ld-linux.so.2 mit der mitgelieferten 32-Bit-glibc.
+#    So braucht das Spiel keine 32-Bit-Pakete des Systems und laeuft auch mit aelterer System-glibc.
+#    RIVA_SYSTEM_GLIBC=1: stattdessen direkt starten (32-Bit-glibc des Systems ab 2.38, z. B. Paket libc6-i386).
+#    Alle uebrigen Bibliotheken (SDL2, X11, Wayland, PulseAudio, ALSA ...) kommen in beiden Faellen aus lib/.
+LIB_DIR="$SCRIPT_DIR/lib"
+LADER="$LIB_DIR/glibc/ld-linux.so.2"
+# Fensterklasse fuer Taskleiste/Fensterverwaltung (sonst "ld-linux.so.2" beim Start ueber den Lader)
+export SDL_VIDEO_X11_WMCLASS="${SDL_VIDEO_X11_WMCLASS:-$PORT_BIN_NAME}"
+export SDL_VIDEO_WAYLAND_WMCLASS="${SDL_VIDEO_WAYLAND_WMCLASS:-$PORT_BIN_NAME}"
 
 echo "Starte Schatten ueber Riva ($PORT_BIN_NAME) mit Spieldaten aus: \"$SPIELPFAD\""
-if [[ ! -e /tmp/linux_tc/usr/lib32/ld-linux.so.2 ]]; then
-    for ld_cand in /lib/ld-linux.so.2 /lib32/ld-linux.so.2 /lib/i386-linux-gnu/ld-linux.so.2; do
-        if [[ -x "$ld_cand" ]]; then
-            "$ld_cand" "$PORT_BIN" --gamedir "$SPIELPFAD" "${EXTRA_ARGS[@]}"
-            exit $?
-        fi
-    done
+if [[ "${RIVA_SYSTEM_GLIBC:-0}" != "1" && -f "$LADER" ]]; then
+    [[ -x "$LADER" ]] || chmod +x "$LADER" 2>/dev/null || true
+    "$LADER" --library-path "$LIB_DIR/glibc:$LIB_DIR" "$PORT_BIN" --gamedir "$SPIELPFAD" "${EXTRA_ARGS[@]}"
+    exit $?
 fi
 "$PORT_BIN" --gamedir "$SPIELPFAD" "${EXTRA_ARGS[@]}"
