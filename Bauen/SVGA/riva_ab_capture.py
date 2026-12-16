@@ -14,7 +14,7 @@ def build(source, *, fullscreen, allocation=None, before_blit=False, pitch_fix=N
           modal=False, ui_test=None, mouse=False, banked_cursor=False,
           screensaver=False, saver_test=False, center_compass=False, trace_modes=False,
           defer_map_event_mode=False, click_zones=False, restore_location=False, trace_interaction=False, svga_ui=False):
-    if svga_ui and (not (mouse and modal and vesa and native_height == 480)
+    if svga_ui and (not (mouse and modal and vesa and native_height == 480 and allocation == (640, 480))
                     or saver_test or trace_interaction or ui_test):
         raise ValueError("SVGA menus need the 640x480 mouse and modal hooks without step probes")
     image = bytearray(source)
@@ -50,7 +50,7 @@ def build(source, *, fullscreen, allocation=None, before_blit=False, pitch_fix=N
         # Only shorten verified local branches for the space-constrained UI build.
         # The signed-byte fixup below rejects out-of-range displacements.
         if compact and svga_ui:
-            opcode = {"0f 84": "74", "0f 85": "75", "e9": "eb"}[opcode]
+            opcode = {"0f 84": "74", "0f 85": "75", "0f 82": "72", "0f 86": "76", "e9": "eb"}[opcode]
             short = True
         emit(opcode)
         fmt = "<b" if short else "<i"
@@ -100,7 +100,7 @@ def build(source, *, fullscreen, allocation=None, before_blit=False, pitch_fix=N
         u32(n_chunks)
         mark(label)
         emit("89 f2 b9 40 1f 00 00 b8 00 40 00 00 cd 21 81 c6 40 1f 00 00 4f")
-        branch("0f 85", label)
+        branch("0f 85", label, compact=True)
         if remainder:
             emit("89 f2 b9")
             u32(remainder)
@@ -113,6 +113,24 @@ def build(source, *, fullscreen, allocation=None, before_blit=False, pitch_fix=N
         u32(height - 1)
         branch(opcode, function)
 
+    def finish_capture(pc, *, vga=False, include_palette=True):
+        # Share the palette and viewport trailer in the space-limited UI build.
+        if svga_ui:
+            branch("e8", "capture_metadata")
+        elif include_palette:
+            for operand in (0x154b61, 0x1750f5, 0x1750d2, 0x1750ef):
+                emit("8b 95")
+                disp(operand, pc)
+                emit("b9")
+                u32(1024 if operand == 0x154b61 else 4)
+                emit("b8 00 40 00 00 cd 21")
+        if vga and allocation:
+            assert (0x164b6a, 0x1a9a5c) in fixups
+            emit("8b 95")
+            disp(0x164b6a, pc)
+            emit("b9 04 00 00 00 b8 00 40 00 00 cd 21")
+        emit("b8 00 3e 00 00 cd 21")
+
     def blit_vesa():
         assert native_height == 480
         assert (0x13e241, 0x1c114c) in fixups
@@ -121,7 +139,7 @@ def build(source, *, fullscreen, allocation=None, before_blit=False, pitch_fix=N
         emit("5d 83 bd")
         disp("vesa_active", pc)
         emit("00")
-        branch("0f 85", "vesa_upload")
+        branch("0f 85", "vesa_upload", compact=True)
         emit("b8 01 01 00 00")
         branch("e8", 0x13dba0)
         emit("84 c0")
@@ -157,7 +175,7 @@ def build(source, *, fullscreen, allocation=None, before_blit=False, pitch_fix=N
         emit("83 bd")
         disp("frame", pc)
         emit("3b")
-        branch("0f 84", "vesa_first_capture")
+        branch("0f 84", "vesa_first_capture", compact=True)
         if ui_test:
             emit("83 bd")
             disp("frame", pc)
@@ -189,14 +207,7 @@ def build(source, *, fullscreen, allocation=None, before_blit=False, pitch_fix=N
         emit("47 83 ff 05")
         branch("0f 85", "read_vesa_bank", compact=True)
         emit("89 f2 b9 00 10 00 00 b8 00 40 00 00 cd 21")
-        emit("8b 95")
-        disp(0x154b61, pc)
-        emit("b9 00 04 00 00 b8 00 40 00 00 cd 21")
-        for operand in (0x1750f5, 0x1750d2, 0x1750ef):
-            emit("8b 95")
-            disp(operand, pc)
-            emit("b9 04 00 00 00 b8 00 40 00 00 cd 21")
-        emit("b8 00 3e 00 00 cd 21")
+        finish_capture(pc)
         mark("vesa_restore")
         # Keep the existing overlay paths rendering to their RAM surface.
         emit("8b 85")
@@ -235,24 +246,17 @@ def build(source, *, fullscreen, allocation=None, before_blit=False, pitch_fix=N
         emit("5d 83 bd")
         disp("frame", pre_anchor)
         emit("3b")
-        branch("0f 85", "before_done")
+        branch("0f 85", "before_done", compact=True)
         emit("8d 95")
         disp("before_name", pre_anchor)
         emit("31 c9 b8 00 3c 00 00 cd 21")
-        branch("0f 82", "before_done")
+        branch("0f 82", "before_done", compact=True)
         emit("89 c3 8b b5")
         disp(0x1750c7, pre_anchor)
         emit("8b 36")
         size_to_dump = (allocation[0] if allocation else 320) * (native_height or 200)
         write_frame(size_to_dump)
-        if native_height:
-            for operand, count in ((0x154b61, 1024), (0x1750f5, 4), (0x1750d2, 4), (0x1750ef, 4)):
-                emit("8b 95")
-                disp(operand, pre_anchor)
-                emit("b9")
-                u32(count)
-                emit("b8 00 40 00 00 cd 21")
-        emit("b8 00 3e 00 00 cd 21")
+        finish_capture(pre_anchor, include_palette=bool(native_height))
         mark("before_done")
         emit("61 9d")
 
@@ -358,20 +362,22 @@ def build(source, *, fullscreen, allocation=None, before_blit=False, pitch_fix=N
         emit("89 c8")
         branch("e8", "write_step_record")
         mark("after_idle")
-    emit("83 bd")
-    disp("frame", anchor)
-    emit("08")
-    branch("0f 84", "early")
+    if not svga_ui:
+        emit("83 bd")
+        disp("frame", anchor)
+        emit("08")
+        branch("0f 84", "early")
     emit("83 bd")
     disp("frame", anchor)
     emit("3c")
     branch("0f 85", "done")
     emit("8d 95")
     disp("later_name", anchor)
-    branch("e9", "create")
-    mark("early")
-    emit("8d 95")
-    disp("early_name", anchor)
+    if not svga_ui:
+        branch("e9", "create")
+        mark("early")
+        emit("8d 95")
+        disp("early_name", anchor)
     mark("create")
     # Use an independently opened file so output is flushed before game exit.
     emit("31 c9 b8 00 3c 00 00 cd 21")
@@ -387,19 +393,7 @@ def build(source, *, fullscreen, allocation=None, before_blit=False, pitch_fix=N
             emit("ba")
             u32(0xa0000 + offset)
             emit("b9 40 1f 00 00 b8 00 40 00 00 cd 21")
-    emit("8b 95")
-    disp(0x154b61, anchor)
-    emit("b9 00 04 00 00 b8 00 40 00 00 cd 21")
-    # Viewport size and allocated stride (four bytes each).
-    dimensions = (0x1750f5, 0x1750d2, 0x1750ef)
-    if allocation:
-        assert (0x164b6a, 0x1a9a5c) in fixups
-        dimensions += (0x164b6a,)
-    for operand in dimensions:
-        emit("8b 95")
-        disp(operand, anchor)
-        emit("b9 04 00 00 00 b8 00 40 00 00 cd 21")
-    emit("b8 00 3e 00 00 cd 21")
+    finish_capture(anchor, vga=True)
     mark("done")
     emit("61 9d c3")
     mark("legacy")
@@ -411,8 +405,9 @@ def build(source, *, fullscreen, allocation=None, before_blit=False, pitch_fix=N
     branch("e9", 0x1750c5)
     mark("frame")
     u32(0)
-    mark("early_name")
-    code.extend(b"C:\\EARLY.BIN\x00")
+    if not svga_ui:
+        mark("early_name")
+        code.extend(b"C:\\EARLY.BIN\x00")
     mark("later_name")
     code.extend(b"C:\\LATER.BIN\x00")
     if before_blit:
@@ -522,18 +517,51 @@ def build(source, *, fullscreen, allocation=None, before_blit=False, pitch_fix=N
             emit("8d 95")
             disp(0x0bf83a, enter_pc)
             emit("3b 54 24 28")
-            branch("75", "ui_vga", short=True)
+            branch("0f 85", "ui_vga")
             mark("ui_bank")
+            # Render the full city once without the old cursor. The original
+            # visibility counter is balanced around this single background pass.
+            assert (0x0d3994, 0x1bf500) in fixups
+            emit("fe 85")
+            disp("vesa_active", enter_pc)
+            emit("8b b5")
+            disp(0x0d3994, enter_pc)
+            emit("56 66 ff 0e")
+            branch("e8", 0x1223c0)
+            emit("5e 66 ff 06 fe 8d")
+            disp("vesa_active", enter_pc)
             emit("fe 85")
             disp("ui_active", enter_pc)
-            emit("b8 05 00 00 00")
+            emit("6a 05 58")
             branch("e8", 0x13e250)
-            branch("eb", "ui_ready", short=True)
+            # Discard the saved 3D cursor tile before clearing the UI bank.
+            branch("e8", 0x0d3150)
+            # Riva uses palette index zero for transparent sprite pixels.
+            emit("fc 31 c0 bf 00 00 0a 00 b9 80 3e 00 00 f3 ab")
+            # Snapshot the physical point before the driver clamps its range.
+            assert (0x0d2f73, 0x1bf4f0) in fixups and (0x0d2f7a, 0x1bf4f2) in fixups
+            emit("8b b5")
+            disp(0x0d2f73, enter_pc)
+            emit("8b 06 89 85")
+            disp("city_mouse", enter_pc)
+            mouse_rectangle(320, 200, 0x0d3950)
+            # Logical point = (x // 2, y * 5 // 12). The rounded-up 16.16
+            # multiplier is exact over all 480 rows and avoids byte DIV overflow.
+            scale_y = ((200 << 16) + native_height - 1) // native_height
+            assert all((y * scale_y) >> 16 == y * 200 // native_height for y in range(native_height))
+            emit("8b 85")
+            disp("city_mouse", enter_pc)
+            emit("89 c3 c1 e8 10 69 d0")
+            u32(scale_y)
+            emit("c1 ea 10 66 d1 eb 89 d8")
+            branch("e8", 0x0d2f40)
+            emit("8b 06 89 85")
+            disp("menu_mouse", enter_pc)
+            branch("e8", 0x0d31c0)
+            branch("e9", "modal_enter_done", compact=True)
             mark("ui_vga")
         emit("b8 13 00 00 00")
         branch("e8", 0x13e140)
-        if svga_ui:
-            mark("ui_ready")
         if mouse:
             mouse_rectangle(320, 200, 0x0d3950)
         resize_viewport(320, 200)
@@ -565,14 +593,33 @@ def build(source, *, fullscreen, allocation=None, before_blit=False, pitch_fix=N
             emit("80 bd")
             disp("ui_active", exit_pc)
             emit("00")
-            branch("74", "modal_exit_done", short=True)
+            branch("75", "ui_restore", short=True)
+        mark("modal_exit_done")
+        emit("61 9d c3")
+        if svga_ui:
+            mark("ui_restore")
             emit("fe 8d")
             disp("ui_active", exit_pc)
             emit("fe 85")
             disp("vesa_active", exit_pc)
             mouse_rectangle(640, 480, 0x0d3950)
-        mark("modal_exit_done")
-        emit("61 9d c3")
+            # Restore the exact city point when the logical mouse hasn't moved.
+            emit("8b b5")
+            disp(0x0d2f73, exit_pc)
+            emit("8b 06 3b 85")
+            disp("menu_mouse", exit_pc)
+            branch("75", "ui_moved", short=True)
+            emit("8b 85")
+            disp("city_mouse", exit_pc)
+            emit("89 c2 c1 ea 10")
+            branch("eb", "ui_warp", short=True)
+            mark("ui_moved")
+            # Otherwise use (2*x, ceil(12*y/5)), the first physical pixel
+            # mapped to this menu point by the row expander.
+            emit("89 c3 c1 e8 10 6b c0 0c 83 c0 04 31 d2 6a 05 59 f7 f1 89 c2 8d 04 1b")
+            mark("ui_warp")
+            branch("e8", 0x0d2f40)
+            emit("61 9d c3")
         modal_hooks.append((0x0ce7ea, bytes.fromhex("c3 8d 40 00 8b"), stub, 0xe9))
         if trace_modes:
             mark("modes_name")
@@ -643,8 +690,23 @@ def build(source, *, fullscreen, allocation=None, before_blit=False, pitch_fix=N
         branch("e9", 0x099f70)
         modal_hooks.append((0x0d3278, bytes.fromhex("e8 f3 6c fc ff"), stub, 0xe8))
     if svga_ui:
+        mark("capture_metadata")
+        emit("55 e8 00 00 00 00")
+        metadata_pc = address + len(code)
+        emit("5d")
+        for operand in (0x154b61, 0x1750f5, 0x1750d2, 0x1750ef):
+            emit("8b 95")
+            disp(operand, metadata_pc)
+            emit("b9 00 04 00 00" if operand == 0x154b61 else "6a 04 59")
+            emit("b4 40 cd 21")
+        emit("5d c3")
+
         # Present just before the choice and disk menus poll for input.
         mark("ui_active")
+        emit("00")
+        mark("city_mouse")
+        u32(0)
+        mark("menu_mouse")
         u32(0)
         stub = address + len(code)
         branch("e8", "ui_present")
@@ -662,15 +724,23 @@ def build(source, *, fullscreen, allocation=None, before_blit=False, pitch_fix=N
         disp("ui_active", ui_pc)
         emit("00")
         branch("0f 84", "ui_done")
-        # Expand palette indices from bank 5 into the idle 3D framebuffer.
+        # Expand bank 5 into the second page, preserving the first page.
         # Each five input rows cover twelve output rows, with no interpolation.
         emit("fc be 00 00 0a 00 8b bd")
         disp(0x1750c7, ui_pc)
-        emit("8b 3f 57 31 d2 bb e0 01 00 00")
+        emit("8b 3f 81 c7")
+        u32(640 * native_height)
+        emit("57 31 d2 bb e0 01 00 00")
         mark("ui_row")
         emit("b9 40 01 00 00")
         mark("ui_pixel")
-        emit("ac 88 c4 66 ab 49")
+        emit("ac 88 c4 84 c0")
+        branch("75", "ui_opaque", short=True)
+        # Transparent pairs retain both distinct high-resolution city pixels.
+        emit("66 8b 87")
+        u32((-640 * native_height) & 0xffffffff)
+        mark("ui_opaque")
+        emit("66 ab 49")
         branch("75", "ui_pixel", short=True)
         emit("83 c2 05 83 fa 0c")
         branch("72", "ui_repeat", short=True)
@@ -691,7 +761,7 @@ def build(source, *, fullscreen, allocation=None, before_blit=False, pitch_fix=N
             emit("68")
             u32(value)
         branch("e8", 0x13e690)
-        emit("b8 05 00 00 00")
+        emit("6a 05 58")
         branch("e8", 0x13e250)
         emit("8b b5")
         disp(0x13e241, ui_pc)
@@ -756,7 +826,7 @@ def build(source, *, fullscreen, allocation=None, before_blit=False, pitch_fix=N
         emit("5d 83 bd")
         disp("vesa_active", saver_pc)
         emit("00")
-        branch("0f 84", "original_vesa_saver")
+        branch("0f 84", "original_vesa_saver", compact=True)
         emit("52 8b 95")
         disp(0x13e241, saver_pc)
         emit("ff 32 52 c7 02 01 00 00 00")
@@ -778,7 +848,7 @@ def build(source, *, fullscreen, allocation=None, before_blit=False, pitch_fix=N
         emit("5e 8b ae")
         disp(0x1750f5, compass_pc)
         emit("8b 6d 00 81 fd 40 01 00 00")
-        branch("0f 86", "draw_vga_compass")
+        branch("0f 86", "draw_vga_compass", compact=True)
         emit("8d 5d d4 d1 eb")
         emit("4d 8b b6")
         disp(0x1568ad, compass_pc)
@@ -823,7 +893,8 @@ def build(source, *, fullscreen, allocation=None, before_blit=False, pitch_fix=N
         emit("ba")
         u32(allocation[0])
         emit("bb")
-        u32(allocation[1])
+        # A second page in the same DOS pixelmap holds the composited UI.
+        u32(allocation[1] * (2 if svga_ui else 1))
         branch("e9", 0x1781c8)
 
     overlay_hooks = []

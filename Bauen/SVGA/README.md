@@ -20,21 +20,34 @@ verwenden. Bei aktivem VESA-Stadtbild bleiben F7 und die Auswahldialoge
 wie die Beenden-Abfrage im Modus 101h. Das Spiel zeichnet weiterhin mit
 320 × 200 logischen Pixeln. Es nutzt Bank 5 außerhalb der sichtbaren Fläche
 und vergrößert das Bild vor der Eingabeabfrage auf 640 × 480. Dabei werden
-die Farbwerte unverändert übernommen. Jeder Pixel wird horizontal verdoppelt,
-fünf Zeilen ergeben zwölf Ausgabezeilen. Auch das Hintergrundbild während
-des Menüs wird vergrößert. Die Schriften erhalten keine zusätzlichen Details.
+die Farbwerte der Bedienelemente unverändert übernommen. Jeder Menüpixel
+wird horizontal verdoppelt, fünf Zeilen ergeben zwölf Ausgabezeilen.
+Die Schriften erhalten keine zusätzlichen Details.
+
+Beim Öffnen zeichnet Riva die Stadt einmal ohne Cursor in 640 × 480.
+Eine zweite Seite im DOS-Bildpuffer benötigt zusätzlich 300 KiB und nimmt
+Stadt und Menü zusammen auf. An transparenten Stellen (Farbindex 0)
+bleiben die einzelnen Stadtpixel erhalten. Der Zeiger verwendet im Menü
+weiterhin die ursprünglichen Trefferflächen. Ohne Mausbewegung stellt Riva
+beim Schließen die genaue Startposition wieder her. Nach einer Bewegung
+liegt der Zeiger auf dem ersten Bildpunkt des gewählten Menüpixels.
+Die Rundung beträgt maximal eine Spalte und zwei Zeilen.
 
 Vorausgesetzt wird das getestete S3-Profil mit 64-KiB-Bänken und mindestens
 512 KiB Videospeicher. In DOSBox zum Prüfen `scaler=none` und `aspect=false`
 einstellen. Im Stadtspielstand F7 öffnen, mit Esc schließen und zweimal die
 Beenden-Abfrage abbrechen. Die DOSBox-Aufnahmen sollten durchgängig
-640 × 480 zeigen. Anschließend Laden mit Bestätigung und Mauswahl prüfen.
+640 × 480 zeigen. Außerhalb des Menüs und des Zeigers sollte die ruhende
+Stadt pixelgleich bleiben. Den Zeiger in F7 auch nach rechts unten bewegen
+und mit Esc schließen. Anschließend Laden mit Bestätigung und Mauswahl prüfen.
 Ohne den Schalter bleibt die bisherige VGA-Menüausgabe erhalten.
 
 Getestet wurden Laden und Abbrechen, die Beenden-Abfrage sowie die Rückkehr
 zur Stadt. Speichern, Texteingabe und andere Unterdialoge sind noch offen.
 Für die übrigen 2D-Oberflächen gilt weiterhin der bisherige Moduswechsel.
-Der Menütest lässt die STEP.BIN-Diagnose aus Platzgründen aus.
+Der Menütest lässt STEP.BIN und EARLY.BIN aus Platzgründen aus.
+In LATER.BIN bezeichnet die letzte Zahl die gesamte Pufferhöhe von 960
+Zeilen. Die beiden sichtbaren Maße stehen vor der Zeilenbreite.
 
 ## Stadt und VGA-Rückfall
 
