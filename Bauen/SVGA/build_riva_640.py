@@ -1,0 +1,43 @@
+"""Build the experimental 640 × 480 DOS executable from German Riva 1.12."""
+
+import argparse
+from pathlib import Path
+
+from riva_ab_capture import build
+from raster_workspace import reserve_edges
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("source", type=Path, help="byte-identical German Riva 1.12 executable")
+    parser.add_argument("destination", type=Path, help="new executable path in a separate test directory")
+    args = parser.parse_args()
+    try:
+        relocated, _ = reserve_edges(args.source.read_bytes(), 768)
+        image = build(
+            relocated,
+            fullscreen=True,
+            allocation=(640, 480),
+            before_blit=True,
+            pitch_fix="transparent",
+            overlay_fix="draw-and-read",
+            native_height=480,
+            long_spans=True,
+            vesa=True,
+            modal=True,
+            mouse=True,
+            banked_cursor=True,
+            screensaver=True,
+            center_compass=True,
+            defer_map_event_mode=True,
+            click_zones=True,
+            restore_location=True,
+        )
+        with args.destination.open("xb") as output:
+            output.write(image)
+    except (OSError, ValueError) as error:
+        parser.exit(1, f"{error}\n")
+
+
+if __name__ == "__main__":
+    main()
