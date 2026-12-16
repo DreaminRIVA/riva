@@ -11,6 +11,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path, help="byte-identical German Riva 1.12 executable")
     parser.add_argument("destination", type=Path, help="new executable path in a separate test directory")
+    parser.add_argument("--svga-ui", action="store_true",
+                        help="keep VBE 101h for the experimental save/load and choice menus")
     args = parser.parse_args()
     try:
         relocated, _ = reserve_edges(args.source.read_bytes(), 768)
@@ -32,6 +34,7 @@ def main() -> None:
             defer_map_event_mode=True,
             click_zones=True,
             restore_location=True,
+            svga_ui=args.svga_ui,
         )
         with args.destination.open("xb") as output:
             output.write(image)

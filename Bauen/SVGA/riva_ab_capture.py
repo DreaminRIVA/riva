@@ -13,7 +13,10 @@ def build(source, *, fullscreen, allocation=None, before_blit=False, pitch_fix=N
           overlay_fix=None, turn=0, native_height=None, long_spans=False, vesa=False,
           modal=False, ui_test=None, mouse=False, banked_cursor=False,
           screensaver=False, saver_test=False, center_compass=False, trace_modes=False,
-          defer_map_event_mode=False, click_zones=False, restore_location=False, trace_interaction=False):
+          defer_map_event_mode=False, click_zones=False, restore_location=False, trace_interaction=False, svga_ui=False):
+    if svga_ui and (not (mouse and modal and vesa and native_height == 480)
+                    or saver_test or trace_interaction or ui_test):
+        raise ValueError("SVGA menus need the 640x480 mouse and modal hooks without step probes")
     image = bytearray(source)
     le = source.index(b"LE\0\0", 0x30000)
 
@@ -43,7 +46,12 @@ def build(source, *, fullscreen, allocation=None, before_blit=False, pitch_fix=N
     def mark(label):
         labels[label] = address + len(code)
 
-    def branch(opcode, label, *, short=False):
+    def branch(opcode, label, *, short=False, compact=False):
+        # Only shorten verified local branches for the space-constrained UI build.
+        # The signed-byte fixup below rejects out-of-range displacements.
+        if compact and svga_ui:
+            opcode = {"0f 84": "74", "0f 85": "75", "e9": "eb"}[opcode]
+            short = True
         emit(opcode)
         fmt = "<b" if short else "<i"
         size = struct.calcsize(fmt)
@@ -62,7 +70,10 @@ def build(source, *, fullscreen, allocation=None, before_blit=False, pitch_fix=N
             emit("c7 00")
             u32(value)
 
+    # The menu presenter reuses the space occupied by STEP.BIN diagnostics.
     def write_step(value):
+        if svga_ui:
+            return
         emit("50 b8")
         u32(value)
         branch("e8", "write_step_record")
@@ -170,13 +181,13 @@ def build(source, *, fullscreen, allocation=None, before_blit=False, pitch_fix=N
         emit("89 f8")
         branch("e8", 0x13e250)
         emit("be 00 00 0a 00 b9 08 00 00 00 83 ff 04")
-        branch("0f 85", "read_vesa_rows")
+        branch("0f 85", "read_vesa_rows", compact=True)
         emit("b9 05 00 00 00")
         mark("read_vesa_rows")
         emit("51 89 f2 b9 00 20 00 00 b8 00 40 00 00 cd 21 59 81 c6 00 20 00 00 49")
-        branch("0f 85", "read_vesa_rows")
+        branch("0f 85", "read_vesa_rows", compact=True)
         emit("47 83 ff 05")
-        branch("0f 85", "read_vesa_bank")
+        branch("0f 85", "read_vesa_bank", compact=True)
         emit("89 f2 b9 00 10 00 00 b8 00 40 00 00 cd 21")
         emit("8b 95")
         disp(0x154b61, pc)
@@ -191,7 +202,7 @@ def build(source, *, fullscreen, allocation=None, before_blit=False, pitch_fix=N
         emit("8b 85")
         disp(0x13e241, pc)
         emit("c7 00 00 00 00 00")
-        branch("e9", "vesa_done")
+        branch("e9", "vesa_done", compact=True)
         mark("vesa_fallback")
         emit("b8 13 00 00 00")
         branch("e8", 0x13e140)
@@ -252,12 +263,12 @@ def build(source, *, fullscreen, allocation=None, before_blit=False, pitch_fix=N
         emit("5d 8b 85")
         disp(0x1750f5, check_anchor)
         emit("81 38 80 02 00 00")
-        branch("0f 84", "skip_legacy")
+        branch("0f 84", "skip_legacy", compact=True)
         if vesa:
             emit("83 bd")
             disp("vesa_active", check_anchor)
             emit("00")
-            branch("0f 84", "legacy_ready")
+            branch("0f 84", "legacy_ready", compact=True)
             emit("c7 85")
             disp("vesa_active", check_anchor)
             u32(0)
@@ -287,7 +298,7 @@ def build(source, *, fullscreen, allocation=None, before_blit=False, pitch_fix=N
         emit("83 bd")
         disp("frame", anchor)
         emit("14")
-        branch("0f 85", "capture_next")
+        branch("0f 85", "capture_next", compact=True)
         branch("e8", 0x122020)
         branch("e8", 0x11fc00)
         if native_height:
@@ -368,10 +379,14 @@ def build(source, *, fullscreen, allocation=None, before_blit=False, pitch_fix=N
     emit("89 c3")
     # VGA screen followed by palette (256 RGBA entries).
     # DOS/4GW limits a single redirected write to its 8 KiB transfer buffer.
-    for offset in range(0, 64000, 8000):
-        emit("ba")
-        u32(0xa0000 + offset)
-        emit("b9 40 1f 00 00 b8 00 40 00 00 cd 21")
+    if svga_ui:
+        emit("be 00 00 0a 00")
+        write_frame(64000, "write_vga_loop")
+    else:
+        for offset in range(0, 64000, 8000):
+            emit("ba")
+            u32(0xa0000 + offset)
+            emit("b9 40 1f 00 00 b8 00 40 00 00 cd 21")
     emit("8b 95")
     disp(0x154b61, anchor)
     emit("b9 00 04 00 00 b8 00 40 00 00 cd 21")
@@ -403,7 +418,7 @@ def build(source, *, fullscreen, allocation=None, before_blit=False, pitch_fix=N
     if before_blit:
         mark("before_name")
         code.extend(b"C:\\PRE.BIN\x00")
-    if native_height:
+    if native_height and not svga_ui:
         mark("step_name")
         code.extend(b"C:\\STEP.BIN\x00")
         write_step_record()
@@ -494,8 +509,31 @@ def build(source, *, fullscreen, allocation=None, before_blit=False, pitch_fix=N
         emit("c7 85")
         disp("vesa_active", enter_pc)
         u32(0)
+        if svga_ui:
+            # Keep the VGA drawing aperture in an off-screen 64 KiB bank.
+            # Bank 5 starts beyond the last visible byte of VBE mode 101h.
+            for caller in (0x05b88d, 0x0bf83a):
+                offset = code_start + caller - base - 5
+                assert source[offset:offset+5] == b"\xe8" + struct.pack("<i", 0x0ce7c0 - caller)
+            emit("8d 95")
+            disp(0x05b88d, enter_pc)
+            emit("3b 54 24 28")
+            branch("74", "ui_bank", short=True)
+            emit("8d 95")
+            disp(0x0bf83a, enter_pc)
+            emit("3b 54 24 28")
+            branch("75", "ui_vga", short=True)
+            mark("ui_bank")
+            emit("fe 85")
+            disp("ui_active", enter_pc)
+            emit("b8 05 00 00 00")
+            branch("e8", 0x13e250)
+            branch("eb", "ui_ready", short=True)
+            mark("ui_vga")
         emit("b8 13 00 00 00")
         branch("e8", 0x13e140)
+        if svga_ui:
+            mark("ui_ready")
         if mouse:
             mouse_rectangle(320, 200, 0x0d3950)
         resize_viewport(320, 200)
@@ -523,6 +561,16 @@ def build(source, *, fullscreen, allocation=None, before_blit=False, pitch_fix=N
         emit("80 38 01")
         branch("75", "modal_exit_done", short=True)
         resize_viewport(640, 480)
+        if svga_ui:
+            emit("80 bd")
+            disp("ui_active", exit_pc)
+            emit("00")
+            branch("74", "modal_exit_done", short=True)
+            emit("fe 8d")
+            disp("ui_active", exit_pc)
+            emit("fe 85")
+            disp("vesa_active", exit_pc)
+            mouse_rectangle(640, 480, 0x0d3950)
         mark("modal_exit_done")
         emit("61 9d c3")
         modal_hooks.append((0x0ce7ea, bytes.fromhex("c3 8d 40 00 8b"), stub, 0xe9))
@@ -594,6 +642,63 @@ def build(source, *, fullscreen, allocation=None, before_blit=False, pitch_fix=N
         emit("5d 31 c0")
         branch("e9", 0x099f70)
         modal_hooks.append((0x0d3278, bytes.fromhex("e8 f3 6c fc ff"), stub, 0xe8))
+    if svga_ui:
+        # Present just before the choice and disk menus poll for input.
+        mark("ui_active")
+        u32(0)
+        stub = address + len(code)
+        branch("e8", "ui_present")
+        branch("e9", 0x0e4370)
+        modal_hooks.append((0x0bebd2, bytes.fromhex("e8 99 57 02 00"), stub, 0xe8))
+        stub = address + len(code)
+        branch("e8", "ui_present")
+        branch("e9", 0x068f40)
+        modal_hooks.append((0x05bbcc, bytes.fromhex("e8 6f d3 00 00"), stub, 0xe8))
+
+        mark("ui_present")
+        emit("9c 60 e8 00 00 00 00")
+        ui_pc = address + len(code)
+        emit("5d 80 bd")
+        disp("ui_active", ui_pc)
+        emit("00")
+        branch("0f 84", "ui_done")
+        # Expand palette indices from bank 5 into the idle 3D framebuffer.
+        # Each five input rows cover twelve output rows, with no interpolation.
+        emit("fc be 00 00 0a 00 8b bd")
+        disp(0x1750c7, ui_pc)
+        emit("8b 3f 57 31 d2 bb e0 01 00 00")
+        mark("ui_row")
+        emit("b9 40 01 00 00")
+        mark("ui_pixel")
+        emit("ac 88 c4 66 ab 49")
+        branch("75", "ui_pixel", short=True)
+        emit("83 c2 05 83 fa 0c")
+        branch("72", "ui_repeat", short=True)
+        emit("83 ea 0c")
+        branch("eb", "ui_next", short=True)
+        mark("ui_repeat")
+        emit("81 ee 40 01 00 00")
+        mark("ui_next")
+        emit("4b")
+        branch("75", "ui_row", short=True)
+        # Suppress direct cursor writes while visible banks are mapped.
+        emit("fe 85")
+        disp("vesa_active", ui_pc)
+        emit("8b b5")
+        disp(0x13e241, ui_pc)
+        emit("ff 06 58 31 d2 31 db 31 c9")
+        for value in (640, 480, 640):
+            emit("68")
+            u32(value)
+        branch("e8", 0x13e690)
+        emit("b8 05 00 00 00")
+        branch("e8", 0x13e250)
+        emit("8b b5")
+        disp(0x13e241, ui_pc)
+        emit("ff 0e fe 8d")
+        disp("vesa_active", ui_pc)
+        mark("ui_done")
+        emit("61 9d c3")
     if trace_interaction:
         assert native_height
         stub = address + len(code)
@@ -618,12 +723,12 @@ def build(source, *, fullscreen, allocation=None, before_blit=False, pitch_fix=N
             emit("5d 83 bd")
             disp("vesa_active", cursor_pc)
             emit("00")
-            branch("0f 84", f"cursor_{operation}_original")
+            branch("0f 84", f"cursor_{operation}_original", compact=True)
             if operation != "restore":
                 emit("8b 85")
                 disp(0x0d3988, cursor_pc)
                 emit("83 38 01")
-                branch("0f 84", f"cursor_{operation}_original")
+                branch("0f 84", f"cursor_{operation}_original", compact=True)
             emit("5d 58 c3")
             mark(f"cursor_{operation}_original")
             emit("5d 58")
@@ -748,7 +853,8 @@ def build(source, *, fullscreen, allocation=None, before_blit=False, pitch_fix=N
     for position, label, reference in displacements:
         target = labels[label] if isinstance(label, str) else label
         struct.pack_into("<i", code, position, target - reference)
-    assert size + len(code) <= pages * field(0x28)
+    if size + len(code) > pages * field(0x28):
+        raise ValueError("Generated DOS code exceeds the available LE page space")
     assert (0x1750ef, 0x1a9a60) in fixups
     start = code_start + size
     assert not any(image[start:start+len(code)])

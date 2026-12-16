@@ -9,6 +9,35 @@ der deutschen Spieldaten als `RIVA.EXE` verwenden.
 python Bauen/SVGA/build_riva_640.py Build/RIVA.EXE test/RIVA.EXE
 ```
 
+## Optionaler Menütest unter DOS
+
+```text
+python Bauen/SVGA/build_riva_640.py --svga-ui Build/RIVA.EXE test-ui/RIVA.EXE
+```
+
+Für diesen Versuch einen eigenen Zielordner und eine Kopie der Spielstände
+verwenden. Bei aktivem VESA-Stadtbild bleiben F7 und die Auswahldialoge
+wie die Beenden-Abfrage im Modus 101h. Das Spiel zeichnet weiterhin mit
+320 × 200 logischen Pixeln. Es nutzt Bank 5 außerhalb der sichtbaren Fläche
+und vergrößert das Bild vor der Eingabeabfrage auf 640 × 480. Dabei werden
+die Farbwerte unverändert übernommen. Jeder Pixel wird horizontal verdoppelt,
+fünf Zeilen ergeben zwölf Ausgabezeilen. Auch das Hintergrundbild während
+des Menüs wird vergrößert. Die Schriften erhalten keine zusätzlichen Details.
+
+Vorausgesetzt wird das getestete S3-Profil mit 64-KiB-Bänken und mindestens
+512 KiB Videospeicher. In DOSBox zum Prüfen `scaler=none` und `aspect=false`
+einstellen. Im Stadtspielstand F7 öffnen, mit Esc schließen und zweimal die
+Beenden-Abfrage abbrechen. Die DOSBox-Aufnahmen sollten durchgängig
+640 × 480 zeigen. Anschließend Laden mit Bestätigung und Mauswahl prüfen.
+Ohne den Schalter bleibt die bisherige VGA-Menüausgabe erhalten.
+
+Getestet wurden Laden und Abbrechen, die Beenden-Abfrage sowie die Rückkehr
+zur Stadt. Speichern, Texteingabe und andere Unterdialoge sind noch offen.
+Für die übrigen 2D-Oberflächen gilt weiterhin der bisherige Moduswechsel.
+Der Menütest lässt die STEP.BIN-Diagnose aus Platzgründen aus.
+
+## Stadt und VGA-Rückfall
+
 Der experimentelle Build schaltet im Stadt-Spielstand auf VESA 101h um.
 Spielstandmenü und Dialoge verwenden VGA. Für den geprüften S3-Pfad gelten
 640 × 480 Pixel und 64 KiB große VESA-Bänke. DOSBox 0.74-2.1 mit `svga_s3`
