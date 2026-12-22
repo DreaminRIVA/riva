@@ -455,6 +455,8 @@ def build(source, *, fullscreen, allocation=None, before_blit=False, pitch_fix=N
         # f_121fd0 restores the fullscreen city after temporary location views.
         if restore_location:
             modal_hooks.append((0x121fec, bytes.fromhex("e8 8f 28 04 00"), stub, 0xe8))
+            # Ctrl+V leaves the framed city via f_122020, a separate fullscreen setter.
+            modal_hooks.append((0x12203d, bytes.fromhex("e8 3e 28 04 00"), stub, 0xe8))
         mark("modal_token")
         u32(0)
         stub = address + len(code)

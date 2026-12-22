@@ -71,6 +71,26 @@ Nach einem Ortsbesuch stellt f_121fd0 die Stadtansicht bei aktivierter
 SVGA-Erweiterung wieder in 640 × 480 her. Offene Dialoge und der
 VGA-Rückfall behalten die ursprünglichen Abmessungen.
 
+### Strg+V und die Stadtmaske
+
+Beim Wechsel aus der Maske ruft `f_122020` die Viewport-Funktion
+`f_164880` direkt auf. Ohne Anpassung bleibt auch die freie Sicht in
+320 × 200. Der Aufruf bei `0x12203d` verwendet deshalb dieselbe Prüfung
+wie die Rückkehr vom Ortsbesuch bei `0x121fec`. Sie setzt Zeichenfläche
+und Sichtfenster erst nach erfolgreicher VESA-Initialisierung und außerhalb
+eines offenen modalen Dialogs auf 640 × 480. Die gerahmte Ansicht bleibt VGA.
+
+Prüfung mit deutscher Version 1.12 in DOSBox (S3, 35.000 Zyklen):
+In der freien Stadt viermal Strg+V drücken und nach jedem Wechsel warten.
+Erwartete Bildgrößen einschließlich Start sind 640 × 480, 320 × 200,
+640 × 480, 320 × 200 und 640 × 480. Danach mit Pfeil links drehen.
+Die Palette nach jeder Rückkehr mit der Startpalette vergleichen.
+Bei `machine=vgaonly` müssen alle Ansichten in 320 × 200 bleiben.
+DOSBox kann dabei 640 × 400 ausgeben. Im Test bestanden alle sechs PNGs
+aus identischen 2 × 2-Pixelblöcken. Beide Rückkehrbilder waren im
+VGA-Test pixelgleich mit dem Startbild. Unter S3 blieb die Palette gleich,
+897 Pixel am rechten Rand wichen ab. Die Ursache ist noch offen.
+
 Der Testbuild schreibt Messdateien wie `PRE.BIN` und `SVGA.BIN` auf das
 gemountete Laufwerk C:. Spielstände und Programmdateien bleiben in der
 lokalen Testkopie. Der Standard-Build übernimmt den experimentellen Patch
