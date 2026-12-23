@@ -16,8 +16,18 @@ python Bauen/SVGA/build_riva_640.py --framed Build/RIVA.EXE test-framed/RIVA.EXE
 ```
 
 Der Modus setzt die Stadtmaske aus den laufend gezeichneten VGA-Elementen
-für 640 × 480 zusammen. Das 3D-Sichtfenster misst 528 × 415 Pixel.
-Mit Strg+V wechselt man zur freien Sicht in 640 × 480 und zurück.
+für 640 × 480 zusammen. Das 3D-Sichtfenster misst 496 × 415 Pixel.
+Riva zeichnet das geladene Innenrahmenbitmap transparent über das
+rechteckige 3D-Bild. Die Ornamente an den Seiten verwenden doppelte
+Pixelbreiten. Innen- und Außenmaske verwenden dieselbe Verteilung der
+Originalzeilen über die Höhe. Die fünf Zeilen der unteren Kante bleiben
+über der Ortszeile erhalten. Die obere und untere Zierleiste wird
+durchgehend aus dem AIF-Bild in `DATA/RIVA.ALF` skaliert. Die Flächen
+neben den Porträts und unter dem Seitenmenü verwenden den dunkelsten
+Steinfarbton derselben Maske. Unter den Schaltflächen bleibt die originale
+Abschlusskante erhalten. Ortsname, Logo, Schaltflächen und Porträts
+behalten ihre Größe. Mit Strg+V wechselt man zur freien
+Sicht in 640 × 480 und zurück.
 Heldenbogen und andere modale Oberflächen verwenden die ursprüngliche
 VGA-Ausgabe. In diesem Profil steht keine Menüskalierung zur Verfügung.
 Beim Wechsel kann kurz die VGA-Anordnung der Stadtmaske sichtbar sein.
@@ -35,6 +45,26 @@ Arbeitsspeicher gesichert. Nach einem VGA-Dialog und nach dem Aufwachen
 stellt derselbe Ablauf Palette, Mausbereich und den Inhalt der
 separaten VESA-Bank für den Rahmen wieder her. Beim Schoner bleibt der
 Bildschirm im VESA-Modus.
+
+### Änderungen seit Rahmen 09
+
+- Rahmen 10 verbreiterte die Seitenornamente. Rahmen 11 ersetzte die
+  angenäherte Kontur durch das geladene `PLAYPART.NVF` (Ressource
+  `0x40005`). Die Stadt wird zuerst gezeichnet. Der Innenrahmen liegt
+  anschließend transparent darüber, einschließlich der Sockelüberhänge.
+- Rahmen 12 identifizierte `PLAYCITY.AIF` (Ressource `0x40000`) in
+  `DATA/RIVA.ALF` als Vorlage der Stadt. Daraus stammen der Rand oberhalb
+  der Ortszeile, die Zierleisten und der dunkle Hintergrundfarbton.
+  Rahmen 13 band die obere Spitze der Kerze an die mittige Heldenleiste.
+- Rahmen 14 bis 16 erprobten Pflaster, Steinabschnitte und Übergänge.
+  Rahmen 17 behält die Originalleisten und füllt die zusätzlichen Flächen
+  im ausgewählten dunklen Originalfarbton (Index 207).
+
+In DOSBox wurden beide Rahmenlayer mit den dekodierten Originalpixeln
+verglichen. Die Bewertung für Rahmen 17 ergab im Stadtspielstand 640 × 480
+mit 496 × 415 großem Sichtfenster und ein pixelgleiches Bild zur gewählten
+Vorschau. Die zweite Außenmaske `PLAYDUNG.AIF` (`0x40001`) steht noch
+für einen separaten Spieltest aus.
 
 ### Prüfung in DOSBox
 

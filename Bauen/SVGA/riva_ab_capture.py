@@ -670,7 +670,8 @@ def build(source, *, fullscreen, allocation=None, before_blit=False, pitch_fix=N
             emit("8b 85")
             disp(0x1750c7,draw_pc)
             emit("8b 00")
-            frame_layout.emit_scene(emit,u32,branch,mark)
+            assert (0x12249d, 0x1c0af0) in fixups
+            frame_layout.emit_scene(emit,u32,disp,draw_pc,branch,mark)
             emit("89 c6 8d b8")
             u32((-WIDTH*HEIGHT)&0xffffffff)
             emit("b9")
