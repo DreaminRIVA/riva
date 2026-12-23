@@ -42,7 +42,57 @@ EDGE_INDEX_OPERANDS = (0x173F49, 0x174028, 0x174F7A)
 RECIPROCAL_INIT_LIMIT = 0x163FF5
 
 
+def extend_code(image, extra_pages):
+    """Use the gap before DGROUP in the German 1.12 LE, without rebasing it."""
+    le = image.index(b"LE\0\0", 0x30000)
+
+    def field(offset):
+        return struct.unpack_from("<I", image, le + offset)[0]
+
+    obj = field(0x40)
+    pages, page_size = field(0x14), field(0x28)
+    count = field(obj + 16)
+    if (field(0x44), pages, count, page_size, field(obj + 36)) != (2, 427, 398, 4096, 399):
+        raise ValueError("Unexpected German LE object layout")
+    if extra_pages < 1 or field(obj + 4) + (count + extra_pages) * page_size > field(obj + 28):
+        raise ValueError("Additional code pages would overlap DGROUP")
+
+    # The physical pages are sequential. Extend the map at its end, then
+    # insert empty logical fixup ranges immediately before the data pages.
+    start = DOS4GW_PREFIX_SIZE + field(0x80)
+    end = le + field(0x78) + 1
+    delta = 4 * extra_pages
+    mapping = le + field(0x48)
+    boundary = le + field(0x68) + count * 4
+    if (end + 2 * delta > start or any(image[end:start]) or
+            image[mapping:mapping + pages * 4] != b"".join(
+                struct.pack(">I", n << 8) for n in range(1, pages + 1))):
+        raise ValueError("Unexpected LE page map or header padding")
+    result = bytearray(image)
+    result[end:end + 2 * delta] = b""
+    result[boundary:boundary] = image[boundary:boundary + 4] * extra_pages
+    tail = mapping + pages * 4
+    result[tail:tail] = b"".join(struct.pack(">I", n << 8)
+                                 for n in range(pages + 1, pages + extra_pages + 1))
+    for offset in (0x14, obj + 16, obj + 36):
+        struct.pack_into("<I", result, le + offset, field(offset) + extra_pages)
+    for offset in (0x30, 0x50, 0x58, 0x5c, 0x68, 0x6c, 0x70, 0x78):
+        shift = 2 * delta if offset >= 0x6c else delta
+        struct.pack_into("<I", result, le + offset, field(offset) + shift)
+    data = start + count * page_size
+    result[data:data] = bytes(extra_pages * page_size)
+    if original_fixups(result) != original_fixups(image):
+        raise ValueError("LE relocation mismatch after extending code")
+    return result
+
+
 def reserve_edges(image: bytes, capacity: int) -> tuple[bytes, int]:
+    """Extend DGROUP for both edge tables and the reciprocal lookup.
+
+    Rewrite the loader's relocation targets before emitting any new code.
+    Return the image and number of distinct target records touched. A single
+    chained record can update several instruction sites.
+    """
     if hashlib.md5(image).hexdigest() != ORIGINAL_MD5:
         raise ValueError("Erwartet wird der bytegleiche deutsche Riva-Build 1.12.")
     if not LEGACY_ROWS <= capacity <= 2048:

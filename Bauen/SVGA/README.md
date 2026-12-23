@@ -9,7 +9,83 @@ der deutschen Spieldaten als `RIVA.EXE` verwenden.
 python Bauen/SVGA/build_riva_640.py Build/RIVA.EXE test/RIVA.EXE
 ```
 
+## Gerahmte Stadt in SVGA
+
+```text
+python Bauen/SVGA/build_riva_640.py --framed Build/RIVA.EXE test-framed/RIVA.EXE
+```
+
+Der Modus setzt die Stadtmaske aus den laufend gezeichneten VGA-Elementen
+für 640 × 480 zusammen. Das 3D-Sichtfenster misst 528 × 415 Pixel.
+Mit Strg+V wechselt man zur freien Sicht in 640 × 480 und zurück.
+Heldenbogen und andere modale Oberflächen verwenden die ursprüngliche
+VGA-Ausgabe. In diesem Profil steht keine Menüskalierung zur Verfügung.
+Beim Wechsel kann kurz die VGA-Anordnung der Stadtmaske sichtbar sein.
+
+### Prüfung in DOSBox
+
+Mit der deutschen Version 1.12 und einem Stadtspielstand starten
+(`svga_s3`, 35.000 Zyklen). Die Menüs über Rahmen, Logo und Rechtsklick
+öffnen. Nach dem Schließen prüfen, ob der Cursor die ganze Stadtmaske
+erreicht. Zwei Heldenporträts per Maus tauschen und die Heldenbögen an
+beiden Positionen per Doppelklick öffnen. Bei einem Wechsel des ersten
+handlungsfähigen Helden kann die Kamera ihre Höhe ändern. Das hängt
+wie im Original von der Heldenklasse ab.
+
+Im Referenzspielstand wurden Karte, Magieauswahl, Optionen,
+Gegenstandsverteiler, Spielpunkte, Tagebuch und Uhr geprüft. Auch
+Gruppenteilung, Gruppenwechsel, Wiedervereinigung sowie Speichern
+und Laden in einer Testkopie wurden geprüft. Nach dem Laden stimmten
+3D-Bild und Palette mit dem Ausgangszustand überein. Kleine
+Bildabweichungen an Rand und Bedienelementen blieben sichtbar.
+
 ## Optionaler Menütest unter DOS
+
+Für die Stadt gibt es zwei ganzzahlige Menügrößen. Beide werden aus
+derselben deutschen Originaldatei gebaut. Die Zielordner vorher anlegen.
+
+| Variante | Menüfläche | Abstand links und oben |
+|---|---|---|
+| A · Originalpixel | 320 × 200 | 160 und 140 Pixel |
+| B · Doppelte Größe | 640 × 400 | 0 und 40 Pixel |
+
+```text
+python Bauen/SVGA/build_riva_640.py --menu-scale 1 Build/RIVA.EXE test-a/RIVA.EXE
+python Bauen/SVGA/build_riva_640.py --menu-scale 2 Build/RIVA.EXE test-b/RIVA.EXE
+```
+
+Die Größe gilt für F7 und die unterstützten Auswahldialoge. Die Stadt
+und der Kompass bleiben unverändert. Bei A entspricht ein Menüpixel
+einem Bildpunkt, bei B einem Block von 2 × 2 Bildpunkten. Liegt der
+Stadtzeiger außerhalb der Menüfläche, beginnt er in deren Mitte.
+Die Maus bleibt während des Menüs auf die logische Fläche begrenzt.
+Bei unveränderter Menüposition kehrt sie exakt zum Ausgangspunkt zurück.
+
+Zum Testen in einer Spielkopie F7 und dann Einfügen drücken. A und B
+zeichnen das Eingabefeld vor jeder Tastaturabfrage neu. Einen Namen
+eingeben, mit Rücktaste korrigieren und mit Esc abbrechen. Danach einen
+freien Namen eingeben, mit Enter speichern, das Menü verlassen und nach
+einigen Schritten den neuen Stand wieder laden. Die ursprüngliche
+Eingabelogik und das GAM-Format bleiben erhalten.
+
+### Speicher und Auflösung
+
+`riva_ab_capture.py` bündelt VBE-Modus, Bildgröße und logische Menügröße.
+Aus ihnen ergeben sich unter anderem Menüursprung, Mausgrenzen und die
+erste freie 64-KiB-Bank. Unterstützt wird weiterhin nur VBE 101h mit
+640 × 480 und 8 Bit pro Pixel. Weitere Modi benötigen eigene Prüfungen
+für Zeilenbreite, Bankwechsel und Projektion.
+
+Falls der zusätzliche Code die letzte LE-Seite füllt, nutzt der Builder
+bei Bedarf bis zu zwei weitere Seiten à 4096 Byte vor der Datengruppe.
+Er passt die Seitentabellen an und vergleicht alle Relokationen vor und
+nach der Erweiterung. Die Ladeadresse der Datengruppe bleibt erhalten.
+Bei einer Überschneidung bricht der Build ab. Solange der Platz reicht,
+bleibt die bisherige Seitenaufteilung bestehen.
+
+### Variante C · historischer Vergleich
+
+Für die bisherige Variante C bleibt der folgende Aufruf verfügbar.
 
 ```text
 python Bauen/SVGA/build_riva_640.py --svga-ui Build/RIVA.EXE test-ui/RIVA.EXE
@@ -42,8 +118,10 @@ Stadt pixelgleich bleiben. Den Zeiger in F7 auch nach rechts unten bewegen
 und mit Esc schließen. Anschließend Laden mit Bestätigung und Mauswahl prüfen.
 Ohne den Schalter bleibt die bisherige VGA-Menüausgabe erhalten.
 
-Getestet wurden Laden und Abbrechen, die Beenden-Abfrage sowie die Rückkehr
-zur Stadt. Speichern, Texteingabe und andere Unterdialoge sind noch offen.
+Bei C wurden Laden und Abbrechen, die Beenden-Abfrage sowie die Rückkehr
+zur Stadt geprüft. Die Korrektur der Dateinameneingabe gilt nur für A und B.
+Bei beiden gelang Speichern mit Rücktaste, Abbrechen und erneutem Laden.
+Weitere Unterdialoge sind einzeln zu prüfen.
 Für die übrigen 2D-Oberflächen gilt weiterhin der bisherige Moduswechsel.
 Der Menütest lässt STEP.BIN und EARLY.BIN aus Platzgründen aus.
 In LATER.BIN bezeichnet die letzte Zahl die gesamte Pufferhöhe von 960
@@ -52,7 +130,7 @@ Zeilen. Die beiden sichtbaren Maße stehen vor der Zeilenbreite.
 ## Stadt und VGA-Rückfall
 
 Der experimentelle Build schaltet im Stadt-Spielstand auf VESA 101h um.
-Spielstandmenü und Dialoge verwenden VGA. Für den geprüften S3-Pfad gelten
+Ohne Menüoption verwenden Spielstandmenü und Dialoge VGA. Für den geprüften S3-Pfad gelten
 640 × 480 Pixel und 64 KiB große VESA-Bänke. DOSBox 0.74-2.1 mit `svga_s3`
 und derselbe Spielstand dienen als Referenz. Mit `vgaonly` wurde der
 Rückfall auf 320 × 200 mit wiederhergestellter Spielpalette geprüft.
@@ -65,7 +143,7 @@ Der Stadtkompass bleibt in seiner Originalgröße und wird anhand der
 aktuellen Viewportbreite oben mittig ausgerichtet.
 Interne Kartenereignisse lassen die VESA-Ausgabe aktiv. Wenn ein
 Ereignis eine modale Oberfläche öffnet, verwendet deren eigener
-Aufruf den normalen VGA-Wechsel.
+Aufruf die für diese Oberfläche gewählte Ausgabe.
 
 Nach einem Ortsbesuch stellt f_121fd0 die Stadtansicht bei aktivierter
 SVGA-Erweiterung wieder in 640 × 480 her. Offene Dialoge und der
@@ -95,3 +173,86 @@ Der Testbuild schreibt Messdateien wie `PRE.BIN` und `SVGA.BIN` auf das
 gemountete Laufwerk C:. Spielstände und Programmdateien bleiben in der
 lokalen Testkopie. Der Standard-Build übernimmt den experimentellen Patch
 erst mit einem späteren Integrationsschritt.
+
+## Hinweise zur Weiterentwicklung
+
+Der Watcom-Build bleibt die Referenz. Das Python-Werkzeug erzeugt daraus
+eine neue DOS/4GW-EXE. Im Spiel werden weder Python noch ein zusätzlicher
+Treiber für die Menüzeichnung benötigt. Die Adressen gelten nur für das
+deutsche LE-Abbild 1.12 mit MD5 `fb8f5fc3ba5454c7344c17aaf362de35`.
+Python ohne `-O` und ohne `PYTHONOPTIMIZE` starten, damit die Prüfungen
+der Originalbefehle und Relokationen aktiv bleiben.
+
+### Vom Raster bis zum Bildschirm
+
+1. `build_riva_640.py` wählt das Profil. `raster_workspace.py` reserviert
+   zwei Kantentabellen für je 768 Zeilen und die Kehrwerttabelle im
+   erweiterten Datenobjekt. Es korrigiert die LE-Relokationen, Abstände
+   und Tabelleninitialisierung. Die Reserve bestimmt keine Bildauflösung.
+2. `raster_pitch.py` korrigiert feste Zeilenabstände in Himmel, Rasterblöcken
+   und transparenten Texturen. Der Pitch bezeichnet Bytes je Pufferzeile.
+   Ein 320 × 200 großes Sichtfenster kann bereits einen Pitch von 640 haben.
+   `overlay_pitch.py` berechnet für Zugriffe auf den 3D-Puffer die
+   Zeilenadresse mit 32 Bit. Das betrifft Lesen und Zeichnen von Overlays.
+3. `span_limits.py` behält die entrollten Originalschleifen für bis zu
+   320 horizontale bzw. 200 vertikale Pixel. Größere transparente Spannen
+   benötigen eine Schleife, weil ein berechneter Sprung sonst außerhalb
+   des Originalblocks landen kann. Beide Endpixel zählen mit.
+4. `riva_ab_capture.py` erzeugt die x86-Routinen und verbindet sie mit der
+   EXE. Der Einsprung bei `0x1750bc` führt zur Bildausgabe. Bei aktivem
+   S3-Modus gelangen 307.200 Farbindexbytes über das Bankfenster ins Bild.
+   Im VGA-Rückfall müssen auch Palette, Viewport und Mausbereich stimmen.
+
+### Adressen und Zustände
+
+Alle Adressen sind virtuelle LE-Adressen. Für Code gilt
+`Dateiposition = Beginn der Codeseiten + Adresse − Basis des Codeobjekts`.
+Für Daten ist der erste Seiteneintrag des zweiten Objekts maßgeblich.
+`branch()` berechnet relative Sprünge ab dem Folgekommando. `disp()`
+verwendet einen zur Laufzeit bestimmten Bezugspunkt. Bei einem Verweis
+auf ein umgesetztes Adressfeld zuerst dessen Inhalt lesen. Neue Eingriffe
+gegen Originalbytes, Befehlsgrenzen und überlappende Relokationen prüfen.
+
+| Stelle im deutschen Build | Aufgabe und Grund |
+|---|---|
+| `0x1218d2`, `0x121fec` | Stadt nach Laden bzw. Ortsbesuch wiederherstellen. `vesa_seen` merkt den erfolgreichen Modus, `vesa_active` die aktuelle Ausgabe. Offene Dialoge schützen. |
+| `0x0ce7d4`, `0x0ce7ea` | Eintritt und Rückkehr eines Dialogs zuordnen. `modal_token` verhindert eine vorzeitige Rückkehr aus verschachtelten Fenstern. Die Kartenereignisse in `f_11f790` benötigen selbst keinen VGA-Wechsel. |
+| `0x0d3761`, `0x0693e0` | Bewegungen und Klicks auf dieselben vergrößerten Zonen abbilden. Die ursprüngliche Aktion hängt von der aktuellen Spielzone ab. |
+| `0x05bbcc`, `0x0bebd2` | F7 und Auswahlfenster vor der Eingabeabfrage darstellen. Nur bei `ui_active` die zusätzliche Bildseite verwenden. |
+| `0x0a6866` | A und B stellen auch vor der blockierenden Tastaturabfrage des Editors das Bild dar. Andernfalls verarbeitet das Spiel unsichtbar die Eingabe. |
+
+Der Bildschirmbereich ab A0000h zeigt jeweils die ausgewählte Bank.
+Direktes Wiederherstellen eines alten VGA-Cursorrechtecks kann deshalb
+Stadtpixel überschreiben. In der Stadt wird der Zeiger im 3D-Puffer
+gezeichnet. Beim Menüaufbau bleibt die erste Seite ohne Cursor erhalten.
+Die zweite Seite erhält bei jedem Durchlauf eine frische Kopie und die
+sichtbaren Menüpixel. Nach der Ausgabe wieder die Menübank auswählen.
+
+Für A und B gilt je Achse bei Eintritt innerhalb des Menüs
+`logisch = (physisch − Ursprung) // Faktor`. Nach Bewegung gilt beim
+Schließen `physisch = Ursprung + logisch × Faktor`. Ohne Bewegung den
+gespeicherten Stadtpunkt verwenden. Das vermeidet Rundungsfehler und
+bewahrt auch eine ursprüngliche Position außerhalb der Menüfläche.
+
+### Prüffolge für Änderungen
+
+- Für Rasteränderungen zuerst mit identischer Kamera bei 320 × 200
+  Tabellen und Pitch getrennt variieren. Stimmen Renderpuffer und
+  Bildspeicher überein, liegen sichtbare Streifen bereits vor der Kopie.
+  Transparente Bäume und die Rechtecke von Kompass und Zeiger getrennt prüfen.
+- In der ruhenden SVGA-Stadt `PRE.BIN` und `SVGA.BIN` desselben Frames
+  vergleichen. Zusätzlich Palette und tatsächliche Aufnahmegröße prüfen.
+  Zeitgesteuerte Bewegung kann unterschiedliche Kamerastände ergeben.
+- Beide Bildschirmränder erreichen, drehen, gehen, Doppelklick und
+  Leertaste vor einem interaktiven Gebäude testen. Den Schoner mit Taste
+  und Maus beenden. Am verschlossenen Haus die zweite Meldung abwarten.
+- F7, Abbruch, Auswahl, Texteingabe und Laden aus einer Spielkopie prüfen.
+  Außerhalb der Zeigerbereiche das ruhende Stadtbild vergleichen.
+  Den Gegenlauf mit `machine=vgaonly` durchführen. DOSBox kann VGA als
+  640 × 400 aufnehmen, obwohl das Spiel 320 × 200 zeichnet.
+- Bei Änderungen der LE-Seiten beide Erweiterungsgrößen und die Ablehnung
+  einer dritten Seite prüfen. Die ursprünglichen 55.936 Relokationen des
+  vorbereiteten Abbilds müssen beim Einfügen der Seiten erhalten bleiben.
+  In DOSBox wurde Zusatzcode auf der ersten neuen Seite ausgeführt.
+  Für die zweite Seite liegt eine Strukturprüfung vor. Tests auf echter
+  DOS-Hardware stehen aus.
