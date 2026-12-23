@@ -193,13 +193,7 @@ def build(source, *, fullscreen, allocation=None, before_blit=False, pitch_fix=N
             emit("81 38")
             u32(mask_w)
             branch("75","mask_saved",short=True)
-            emit("8b bd")
-            disp(0x1750c7,pc)
-            emit("8b 3f 81 c7")
-            u32(WIDTH*HEIGHT)
-            emit("fc be 00 00 0a 00 b9")
-            u32(UI_BYTES//4)
-            emit("f3 a5")
+            branch("e8", "save_city_mask")
             mark("mask_saved")
         emit("b8")
         u32(VBE_MODE)
@@ -218,27 +212,15 @@ def build(source, *, fullscreen, allocation=None, before_blit=False, pitch_fix=N
             emit("c7 85")
             disp("vesa_seen", pc)
             u32(1)
-        emit("8b 85")
-        disp(0x154b61, pc)
-        emit("ba 00 01 00 00")
-        branch("e8", 0x17684a)
-        if mouse:
-            mouse_rectangle(WIDTH, HEIGHT, 0x0d3950)
         if frame_layout:
+            branch("e8", "restore_city_output")
+        else:
             emit("8b 85")
-            disp(0x1750f5,pc)
-            emit("81 38")
-            u32(mask_w)
-            branch("75","vesa_upload",short=True)
-            emit(f"6a {UI_BANK:02x} 58")
-            branch("e8",0x13e250)
-            emit("8b b5")
-            disp(0x1750c7,pc)
-            emit("8b 36 81 c6")
-            u32(WIDTH*HEIGHT)
-            emit("fc bf 00 00 0a 00 b9")
-            u32(UI_BYTES//4)
-            emit("f3 a5")
+            disp(0x154b61, pc)
+            emit("ba 00 01 00 00")
+            branch("e8", 0x17684a)
+            if mouse:
+                mouse_rectangle(WIDTH, HEIGHT, 0x0d3950)
         mark("vesa_upload")
         if frame_layout:
             # A restored DOS mouse rectangle may still describe mode 13h.
@@ -1174,6 +1156,48 @@ def build(source, *, fullscreen, allocation=None, before_blit=False, pitch_fix=N
             branch("e9", target)
             original = b"\xe8" + struct.pack("<i", target - site - 5)
             modal_hooks.append((site, original, stub, 0xe8))
+    if frame_layout:
+        # Page two is scratch after composition. Neither a BIOS mode set nor
+        # the original row saver needs it while the mask is stored there.
+        mark("save_city_mask")
+        emit("9c 60 e8 00 00 00 00")
+        mask_pc = address + len(code)
+        emit("5d 8b bd")
+        disp(0x1750c7, mask_pc)
+        emit("8b 3f 81 c7")
+        u32(WIDTH * HEIGHT)
+        emit("fc be 00 00 0a 00 b9")
+        u32(UI_BYTES // 4)
+        emit("f3 a5 61 9d c3")
+
+        # Both the first SVGA upload after VGA and saver wake-up restore the
+        # same display state. The saver never has to switch video modes.
+        mark("restore_city_output")
+        emit("9c 60 e8 00 00 00 00")
+        restore_pc = address + len(code)
+        emit("5d 8b 85")
+        disp(0x154b61, restore_pc)
+        emit("ba 00 01 00 00")
+        branch("e8", 0x17684a)
+        if mouse:
+            mouse_rectangle(WIDTH, HEIGHT, 0x0d3950)
+        emit(f"6a {UI_BANK:02x} 58")
+        branch("e8", 0x13e250)
+        emit("8b 85")
+        disp(0x1750f5, restore_pc)
+        emit("81 38")
+        u32(mask_w)
+        branch("75", "city_output_ready", short=True)
+        emit("8b b5")
+        disp(0x1750c7, restore_pc)
+        emit("8b 36 81 c6")
+        u32(WIDTH * HEIGHT)
+        emit("fc bf 00 00 0a 00 b9")
+        u32(UI_BYTES // 4)
+        emit("f3 a5")
+        mark("city_output_ready")
+        emit("61 9d c3")
+
     if screensaver:
         assert vesa
         # Riva already has a bank-aware screensaver that obtains its
@@ -1199,13 +1223,21 @@ def build(source, *, fullscreen, allocation=None, before_blit=False, pitch_fix=N
         emit("52 8b 95")
         disp(0x13e241, saver_pc)
         emit("ff 32 52 c7 02 01 00 00 00")
+        if frame_layout:
+            # Isolate the source mask while the saver uses the video banks.
+            emit("60 8b 85")
+            disp(0x1750f5, saver_pc)
+            emit("81 38")
+            u32(mask_w)
+            branch("75", "saver_mask_saved", short=True)
+            emit(f"6a {UI_BANK:02x} 58")
+            branch("e8", 0x13e250)
+            branch("e8", "save_city_mask")
+            mark("saver_mask_saved")
+            emit("61")
         branch("e8", 0x0f01b0)
         if frame_layout:
-            # The saver leaves a visible bank mapped after restoring its
-            # rows. Restore the mask bank before VGA drawing resumes.
-            emit(f"50 6a {UI_BANK:02x} 58")
-            branch("e8", 0x13e250)
-            emit("58")
+            branch("e8", "restore_city_output")
         emit("5a 8f 02 5a 5d c3")
         mark("original_vesa_saver")
         emit("5d")

@@ -30,9 +30,11 @@ Position und Größe des SVGA-Sichtfensters. Die Rahmenflächen und
 Bedienelemente behalten ihre eigenen Klickaktionen.
 
 Der Bildschirmschoner verwendet im SVGA-Modus den originalen
-VESA-Zeileneffekt für 640 × 480. Beim Aufwachen wird die separate
-VESA-Bank für die VGA-Elemente der Stadtmaske wieder eingestellt,
-bevor Riva Mauszeiger und Stadtmaske weiterzeichnet.
+VESA-Zeileneffekt für 640 × 480. Die VGA-Maske wird vor dem Effekt im
+Arbeitsspeicher gesichert. Nach einem VGA-Dialog und nach dem Aufwachen
+stellt derselbe Ablauf Palette, Mausbereich und den Inhalt der
+separaten VESA-Bank für den Rahmen wieder her. Beim Schoner bleibt der
+Bildschirm im VESA-Modus.
 
 ### Prüfung in DOSBox
 
@@ -46,8 +48,10 @@ Die Rahmenstreifen und die Heldenleiste auf Zeigerreste prüfen.
 
 Vor einer erreichbaren Tür im 3D-Sichtfenster außerhalb der bisherigen
 VGA-Klickgrenzen doppelklicken. Derselbe Klick auf den Rahmen soll keine
-Türinteraktion auslösen. Den Bildschirmschoner jeweils mit einer Taste
-und einer Mausbewegung beenden und die vollständige Stadtmaske prüfen.
+Türinteraktion auslösen. Den Bildschirmschoner auf zwei Minuten stellen.
+Zwei reguläre Durchläufe einmal mit einer Taste und einmal mit
+Mausbewegung beenden. Im ersten Stadtbild nach jedem Wecken Rahmen,
+Heldenleiste und Seitenleiste prüfen.
 
 Bei einem Wechsel des ersten
 handlungsfähigen Helden kann die Kamera ihre Höhe ändern. Das hängt
