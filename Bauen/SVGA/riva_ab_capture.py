@@ -349,6 +349,12 @@ def build(source, *, fullscreen, allocation=None, before_blit=False, pitch_fix=N
         mark("vesa_done")
         if frame_layout:
             emit("31 c0 87 85")
+            disp("mask_cursor_hidden", pc)
+            emit("85 c0")
+            branch("74", "mask_cursor_ready", short=True)
+            branch("e8", 0x0d31c0)
+            mark("mask_cursor_ready")
+            emit("31 c0 87 85")
             disp("initial_mouse",pc)
             emit("85 c0")
             branch("74","mouse_ready",short=True)
@@ -589,6 +595,18 @@ def build(source, *, fullscreen, allocation=None, before_blit=False, pitch_fix=N
         if frame_layout:
             mark("initial_mouse")
             u32(0)
+            mark("mask_cursor_hidden")
+            u32(0)
+            mark("hide_mask_cursor")
+            emit("60 e8 00 00 00 00")
+            hide_pc = address + len(code)
+            emit("5d b8 01 00 00 00 87 85")
+            disp("mask_cursor_hidden", hide_pc)
+            emit("85 c0")
+            branch("75", "mask_cursor_already_hidden", short=True)
+            branch("e8", 0x0d3150)
+            mark("mask_cursor_already_hidden")
+            emit("61 c3")
         mark("vesa_seen")
         u32(0)
         stub = address + len(code)
@@ -656,6 +674,16 @@ def build(source, *, fullscreen, allocation=None, before_blit=False, pitch_fix=N
             emit("81 38")
             u32(mask_w)
             branch("0f 85","original_frame_draw")
+            # The first framed image is composed before the VBE upload.
+            # Its source can still be the visible VGA page after a dialog.
+            emit("83 bd")
+            disp("vesa_active", draw_pc)
+            emit("00")
+            branch("75", "compose_city_mask", short=True)
+            # Keep the VGA cursor hidden through the upload. The software
+            # cursor pass between composition and upload has its own buffer.
+            branch("e8", "hide_mask_cursor")
+            mark("compose_city_mask")
             frame_layout.emit_border(emit,u32,disp,draw_pc,branch,mark)
             emit("8b 85")
             disp(0x1750c7,draw_pc)
@@ -851,6 +879,9 @@ def build(source, *, fullscreen, allocation=None, before_blit=False, pitch_fix=N
         emit("80 38 01")
         if frame_layout:
             branch("74","exit_to_free",short=True)
+            # Restore the dialog cursor tile before repainting the VGA mask.
+            # Otherwise a later hide can copy that tile over the new mask.
+            branch("e8", "hide_mask_cursor")
             branch("e8",0x121f10)
             branch("eb","modal_exit_done",short=True)
             mark("exit_to_free")
@@ -1169,6 +1200,12 @@ def build(source, *, fullscreen, allocation=None, before_blit=False, pitch_fix=N
         disp(0x13e241, saver_pc)
         emit("ff 32 52 c7 02 01 00 00 00")
         branch("e8", 0x0f01b0)
+        if frame_layout:
+            # The saver leaves a visible bank mapped after restoring its
+            # rows. Restore the mask bank before VGA drawing resumes.
+            emit(f"50 6a {UI_BANK:02x} 58")
+            branch("e8", 0x13e250)
+            emit("58")
         emit("5a 8f 02 5a 5d c3")
         mark("original_vesa_saver")
         emit("5d")
@@ -1177,7 +1214,7 @@ def build(source, *, fullscreen, allocation=None, before_blit=False, pitch_fix=N
     if frame_layout:
         from city_controls import emit_controls
         emit_controls(address, code, modal_hooks, emit, u32, mark, branch, disp,
-                      fixups, WIDTH, HEIGHT, UI_BANK)
+                      fixups, frame_layout, UI_BANK)
     if center_compass:
         assert native_height
         assert (0x1568ad, 0x1a9b98) in fixups

@@ -21,6 +21,18 @@ Mit Strg+V wechselt man zur freien Sicht in 640 × 480 und zurück.
 Heldenbogen und andere modale Oberflächen verwenden die ursprüngliche
 VGA-Ausgabe. In diesem Profil steht keine Menüskalierung zur Verfügung.
 Beim Wechsel kann kurz die VGA-Anordnung der Stadtmaske sichtbar sein.
+Beim Rückwechsel übernimmt der SVGA-Rahmen die VGA-Maske ohne Cursor,
+damit wiederholte Rahmenstreifen kein Mausbild enthalten.
+
+Linker Doppelklick ins gerahmte 3D-Sichtfenster und Leertaste verwenden
+denselben Interaktionsbefehl. Die Doppelklickprüfung berücksichtigt die
+Position und Größe des SVGA-Sichtfensters. Die Rahmenflächen und
+Bedienelemente behalten ihre eigenen Klickaktionen.
+
+Der Bildschirmschoner verwendet im SVGA-Modus den originalen
+VESA-Zeileneffekt für 640 × 480. Beim Aufwachen wird die separate
+VESA-Bank für die VGA-Elemente der Stadtmaske wieder eingestellt,
+bevor Riva Mauszeiger und Stadtmaske weiterzeichnet.
 
 ### Prüfung in DOSBox
 
@@ -28,7 +40,16 @@ Mit der deutschen Version 1.12 und einem Stadtspielstand starten
 (`svga_s3`, 35.000 Zyklen). Die Menüs über Rahmen, Logo und Rechtsklick
 öffnen. Nach dem Schließen prüfen, ob der Cursor die ganze Stadtmaske
 erreicht. Zwei Heldenporträts per Maus tauschen und die Heldenbögen an
-beiden Positionen per Doppelklick öffnen. Bei einem Wechsel des ersten
+beiden Positionen per Doppelklick öffnen. Im VGA-Heldenbogen den Zeiger
+über die spätere Ortszeile bewegen und mit Esc zur Stadt zurückkehren.
+Die Rahmenstreifen und die Heldenleiste auf Zeigerreste prüfen.
+
+Vor einer erreichbaren Tür im 3D-Sichtfenster außerhalb der bisherigen
+VGA-Klickgrenzen doppelklicken. Derselbe Klick auf den Rahmen soll keine
+Türinteraktion auslösen. Den Bildschirmschoner jeweils mit einer Taste
+und einer Mausbewegung beenden und die vollständige Stadtmaske prüfen.
+
+Bei einem Wechsel des ersten
 handlungsfähigen Helden kann die Kamera ihre Höhe ändern. Das hängt
 wie im Original von der Heldenklasse ab.
 

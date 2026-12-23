@@ -3,7 +3,8 @@ import struct
 
 
 def emit_controls(address, code, hooks, emit, u32, mark, branch, disp, fixups,
-                  width, height, bank):
+                  layout, bank):
+    width, height = layout.width, layout.height
     # Both addresses are original LE fixups. Resolve the relocated pointers
     # at run time, so moving the DOS load base cannot affect composition.
     assert (0x1750c7, 0x1a9920) in fixups
@@ -143,3 +144,41 @@ def emit_controls(address, code, hooks, emit, u32, mark, branch, disp, fixups,
     branch("e8", 0xd3950)
     emit("61")
     branch("e9", 0xd2f40)
+
+    # f_120c60 tests the saved double-click position separately from the
+    # mouse tables. Use the actual framed viewport before dispatching Space.
+    # Preserve the original test in VGA and the original fullscreen path.
+    hooks.append((0x120c66, bytes.fromhex("e8 95 2b fb ff"), here(), 0xe9))
+    branch("e8", 0x0d3800)
+    emit("85 c0")
+    branch("0f 84", 0x120cbd)
+    mode()
+    branch("0f 84", 0x120c6b)
+    assert (0x120c70, 0x1bfb1c) in fixups
+    emit("50 55 e8 00 00 00 00")
+    pc = here()
+    emit("5d 8b 85")
+    disp(0x120c70, pc)
+    emit("80 38 00")
+    branch("75", "original_fullscreen_click", short=True)
+    view_width, view_height = layout.view
+    for slot, coordinate, origin, size in (
+        (0x120c7e, 0x1bf4f8, layout.left, view_width),
+        (0x120c98, 0x1bf4fa, layout.top, view_height),
+    ):
+        assert (slot, coordinate) in fixups
+        emit("8b 85")
+        disp(slot, pc)
+        emit("0f bf 00 2d")
+        u32(origin)
+        emit("3d")
+        u32(size)
+        branch("73", "outside_city_view", short=True)
+    emit("5d 58")
+    branch("e9", 0x120caf)
+    mark("outside_city_view")
+    emit("5d 58")
+    branch("e9", 0x120cbd)
+    mark("original_fullscreen_click")
+    emit("5d 58")
+    branch("e9", 0x120c6b)
