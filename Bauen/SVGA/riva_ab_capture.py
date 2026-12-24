@@ -646,6 +646,26 @@ def build(source, *, fullscreen, allocation=None, before_blit=False, pitch_fix=N
             for site in (0x121f34,0x121dbc,0x12182e,0x12115c,0x121ee2):
                 modal_hooks.append((site,b"\xe8"+struct.pack("<i",0x164880-site-5),stub,0xe8))
 
+            # A scenario load rebuilds the VGA mask without a modal
+            # transition. Bind its drawing aperture to the mask bank.
+            stub = address + len(code)
+            emit("60 e8 00 00 00 00")
+            area_pc = address + len(code)
+            emit("5d 83 bd")
+            disp("vesa_active", area_pc)
+            emit("00")
+            branch("74", "area_mask_draw", short=True)
+            assert (0x13e264, 0x1a9449) in fixups
+            emit("8b 85")
+            disp(0x13e264, area_pc)
+            emit("c6 00 ff")
+            emit(f"6a {UI_BANK:02x} 58")
+            branch("e8", 0x13e250)
+            mark("area_mask_draw")
+            emit("61")
+            branch("e9", 0x0bc060)
+            modal_hooks.append((0x121879, bytes.fromhex("e8 e2 a7 f9 ff"), stub, 0xe8))
+
             # Replace only the framed 208x135 overlay draw. Return to the
             # game's ordinary software cursor path after composing the frame.
             stub = address+len(code)

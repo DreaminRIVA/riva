@@ -63,8 +63,10 @@ Bildschirm im VESA-Modus.
 In DOSBox wurden beide Rahmenlayer mit den dekodierten Originalpixeln
 verglichen. Die Bewertung für Rahmen 17 ergab im Stadtspielstand 640 × 480
 mit 496 × 415 großem Sichtfenster und ein pixelgleiches Bild zur gewählten
-Vorschau. Die zweite Außenmaske `PLAYDUNG.AIF` (`0x40001`) steht noch
-für einen separaten Spieltest aus.
+Vorschau. Beim Laden eines anderen 3D-Gebiets richtet der Modus die
+VESA-Bank für den originalen Neuaufbau der Außenmaske ein. Der Wechsel
+von Riva nach SEWER01 mit `PLAYDUNG.AIF` und zurück zu `PLAYCITY.AIF`
+wurde in DOSBox in beiden Richtungen geprüft.
 
 ### Prüfung in DOSBox
 
